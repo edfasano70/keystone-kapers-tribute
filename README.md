@@ -2,9 +2,9 @@
 
 Editor de niveles en PyQt6 y juego en pygame para Keystone Kappers Tribute.
 
-Versión actual: **1.0.5**.
+Versión actual: **1.0.6**.
 
-## Novedades en 1.0.5
+## Novedades recientes
 
 - Ayuda `F1` / `H` en inglés, dibujada con `alphabet.gif`, `numbers.gif` y `symbols.gif`;
   ya no requiere fuentes TTF.
