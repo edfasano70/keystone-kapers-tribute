@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## What this is
-Single-file PyQt6 desktop level editor for "Keystone Kappers Tribute", in `main_editor.py`.
+Single-file PyQt6 desktop level editor for "Keystone Kapers Tribute", in `main_editor.py`.
 The main window opens directly on the level editor (`LevelEditorWidget` + `LevelCanvas`) and shows the active project filename in the title bar. There are no tabs and no clear/reload buttons in the main window. The blocks editor (`PaletteEditorWidget`) opens as a popup dialog from the **Abrir editor de bloques** button. It edits bloques nombrados e ilimitados en `Level01.json["bloques"]`; cada bloque tiene nombre, letra (iniciales de cada palabra), color elegido con `QColorDialog`, tipo (incluye `Player One`), colisionable, descripción, imagen y `redimensionar`. El preview de color/letra y la miniatura comparten tamaño.
 **Nivel** (`LevelEditorWidget` + `LevelCanvas`): each level has four layers: `fondo` color, `background`, `main`, and `foreground` tile matrices (20x15 / 32px). A layer selector chooses what to edit: `Fondo (color)` shows only the background color and disables tile painting; the three tile layers show only the active layer over a checkerboard and accept paint/erase. `limpiar()` clears the active layer (or resets the background color) when invoked programmatically. Layers render in the order `fondo`, `background`, `main`, `foreground`. "Vista previa" renders all tile layers to a 640x480 `QPixmap` (`renderizar_nivel()`): tiles with a usable slot image draw only the image (no color/letter/border), otherwise only the block color. Images render above the tile background; when `redimensionar` is false and the image exceeds 32x32, it is drawn at native size anchored to the tile's top-left.
 
@@ -24,12 +24,12 @@ Needs a display. Importing the editor builds no widgets, so headless runs only p
 
 ## Paquete .deb
 ```
-./packaging/build_deb.sh   # PyInstaller + dpkg-deb; escribe deb/keystone-kappers_<version>_<arch>.deb
+./packaging/build_deb.sh   # PyInstaller + dpkg-deb; escribe deb/keystone-kapers_<version>_<arch>.deb
 ```
-El paquete instala `keystone-kappers` (juego) y `keystone-kappers-editor`. PyInstaller usa `--onefile`: cada ejecutable incluye Python y sus dependencias en un solo binario. `rutas_app.py`
+El paquete instala `keystone-kapers` (juego) y `keystone-kapers-editor`. PyInstaller usa `--onefile`: cada ejecutable incluye Python y sus dependencias en un solo binario. `rutas_app.py`
 resuelve los datos desde `KEYSTONE_BASE_DIR`; el lanzador los copia a
-`~/.local/share/keystone-kappers`. El lanzador compara `data_version` con
-`~/.local/share/keystone-kappers/.data_version` y actualiza `Level01.json` y los niveles
+`~/.local/share/keystone-kapers`. El lanzador compara `data_version` con
+`~/.local/share/keystone-kapers/.data_version` y actualiza `Level01.json` y los niveles
 cuando cambian los datos empaquetados.
 
 ## Test / lint
@@ -44,7 +44,7 @@ ruff format --check .                   # clean
 ## Files / data contracts
 Everything resolves from the repo root via `Path(__file__).resolve().parent`, or from
 `KEYSTONE_BASE_DIR` when it is set (the .deb launcher points it at
-`~/.local/share/keystone-kappers`):
+`~/.local/share/keystone-kapers`):
 - `Level01.json` — global project file and source of truth: `{"bloques": {...}, "pantallas": [...], "personaje_principal": <str>, "teleports": [...]}`. Each pantalla has `nombre`, `capas`, `conexiones`, `fondo`. Each teleport link stores `salida` and `entrada` as `{pantalla, fila, col}` plus `cambiar_sentido`. Written/read by the editor and game; **Archivo → Cargar nivel** selects another project JSON.
 - `niveles/<nombre>.json` — one file per named level: `{"nombre": <str>, "capas": {"background": <15x20 ints>, "main": <15x20 ints>, "foreground": <15x20 ints>}, "conexiones": {"izquierda": <str>, "derecha": <str>, "arriba": <str>, "abajo": <str>}, "fondo": [r,g,b]}`. `-1` (`VACIO`) empty; each integer is an index into the order of `Level01.json["bloques"]`. Legacy files with `"matriz"` (or a bare matrix) load it as the `main` layer; new saves use `"capas"`. Invalid names/corrupt files fall back to an empty level. The pygame game in `main.py` reads the same layers and draws `background` and `main` below K/the ball, then `foreground` above them. When K leaves through a side, `main.py` uses that side's `conexiones` entry to load the connected level and enters from the opposite edge; an empty/invalid connection blocks K at the border. Destination levels may omit the K block because K's state/assets are preserved.
 - `config.xml` — gitignored; stores window geometry, `dark_mode`, `last_image_dir`, and `last_level`. Managed by `MainWindow`; a real app run writes it, and startup reopens the last saved level (or the most recently modified one when no `last_level` is stored).

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Editor de niveles Keystone Kapers
+Comment=Editor de niveles y bloques de Keystone Kapers Tribute
+Exec=keystone-kapers-editor
+Icon=keystone-kapers
+Terminal=false
+Categories=Development;IDE;
+Keywords=editor;niveles;bloques;keystone;kapers;
+StartupNotify=true

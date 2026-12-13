@@ -83,7 +83,7 @@ PALETA_RETRO = [
 ]
 EXTENSIONES_IMAGEN = {".png", ".gif", ".jpeg", ".jpg"}
 NIVEL_INICIAL = "nivel1"
-TITULO_JUEGO = "Keystone Kappers Tribute"
+TITULO_JUEGO = "Keystone Kapers Tribute"
 
 COLOR_FONDO_INICIAL = (50, 205, 50)
 COLOR_BARRAS = (0, 0, 0)

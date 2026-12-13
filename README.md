@@ -1,6 +1,6 @@
-# Keystone Kappers - Editor y Juego
+# Keystone Kapers - Editor y Juego
 
-Editor de niveles en PyQt6 y juego en pygame para Keystone Kappers Tribute.
+Editor de niveles en PyQt6 y juego en pygame para Keystone Kapers Tribute.
 
 Versión actual: **1.0.6**.
 
@@ -107,20 +107,20 @@ Genera un paquete instalable con PyInstaller y `dpkg-deb`:
 ./packaging/build_deb.sh
 ```
 
-El paquete se escribe en `deb/keystone-kappers_<versión>_<arquitectura>.deb`. Incluye el
+El paquete se escribe en `deb/keystone-kapers_<versión>_<arquitectura>.deb`. Incluye el
 juego, el editor, los accesos directos y los datos base. Los ejecutables del juego y del
 editor son binarios únicos de PyInstaller (`--onefile`) que incluyen Python y todas las
 dependencias; no requieren Python instalado. Al arrancar, los datos editables se copian a
-`~/.local/share/keystone-kappers`; los assets y recursos se actualizan desde
-`/usr/share/keystone-kappers`. El lanzador guarda un hash de los datos empaquetados y,
+`~/.local/share/keystone-kapers`; los assets y recursos se actualizan desde
+`/usr/share/keystone-kapers`. El lanzador guarda un hash de los datos empaquetados y,
 cuando cambia, actualiza `Level01.json` y los niveles de la copia local (los niveles extra
 se conservan).
 
 Comandos instalados:
 
 ```bash
-keystone-kappers          # juego
-keystone-kappers-editor   # editor de niveles
+keystone-kapers          # juego
+keystone-kapers-editor   # editor de niveles
 ```
 
 Requiere PyInstaller:
@@ -131,7 +131,7 @@ python3 -m pip install --user --break-system-packages pyinstaller
 
 ## Juego
 
-La ventana se titula **Keystone Kappers Tribute - <proyecto sin extensión>**.
+La ventana se titula **Keystone Kapers Tribute - <proyecto sin extensión>**.
 
 - Animaciones de K: `k_rest.gif` en reposo, `k_run.gif` al caminar y `k_jump.gif` en el aire.
 - K se desplaza horizontalmente a **225 px/s**.

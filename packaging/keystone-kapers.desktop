@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Keystone Kappers Tribute
+Name=Keystone Kapers Tribute
 Comment=Juego de plataformas retro
-Exec=keystone-kappers
-Icon=keystone-kappers
+Exec=keystone-kapers
+Icon=keystone-kapers
 Terminal=false
 Categories=Game;ArcadeGame;
-Keywords=juego;plataformas;retro;keystone;kappers;
+Keywords=juego;plataformas;retro;keystone;kapers;
 StartupNotify=true

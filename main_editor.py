@@ -39,10 +39,10 @@ from PyQt6.QtWidgets import (
 from rutas_app import resolver_base_dir, resolver_ruta_recurso
 
 PROGRAM_NAME = "kkle"
-PROGRAM_TITLE = "Keystone Kappers Level Editor"
-ABOUT_TITLE = "Keystone Kappers\nEditor de Niveles"
+PROGRAM_TITLE = "Keystone Kapers Level Editor"
+ABOUT_TITLE = "Keystone Kapers\nEditor de Niveles"
 PROGRAM_VERSION = "1.0.6"
-PROGRAM_DESCRIPTION = "Editor de niveles para Keystone Kappers Tribute"
+PROGRAM_DESCRIPTION = "Editor de niveles para Keystone Kapers Tribute"
 
 BASE_DIR = resolver_base_dir()
 RESOURCES_DIR = BASE_DIR / "resources"

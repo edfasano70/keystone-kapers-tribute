@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-APP_DIR="${KEYSTONE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/keystone-kappers}"
-SHARE_DIR="${KEYSTONE_SHARE_DIR:-/usr/share/keystone-kappers}"
+APP_DIR="${KEYSTONE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/keystone-kapers}"
+SHARE_DIR="${KEYSTONE_SHARE_DIR:-/usr/share/keystone-kapers}"
 
 mkdir -p "$APP_DIR/assets" "$APP_DIR/resources"
 

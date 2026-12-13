@@ -2,7 +2,7 @@
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-PKG="keystone-kappers"
+PKG="keystone-kapers"
 ARCH="$(dpkg --print-architecture)"
 cd "$ROOT"
 VERSION="${VERSION:-$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')}"
@@ -75,12 +75,12 @@ install -m 755 "$PYI_DIST/juego" "$STAGE/usr/lib/$PKG/juego"
 install -m 755 "$PYI_DIST/editor" "$STAGE/usr/lib/$PKG/editor"
 
 install -m 755 "$ROOT/packaging/keystone-launch.sh" "$STAGE/usr/lib/$PKG/keystone-launch.sh"
-install -m 755 "$ROOT/packaging/keystone-kappers.sh" "$STAGE/usr/bin/keystone-kappers"
-install -m 755 "$ROOT/packaging/keystone-kappers-editor.sh" "$STAGE/usr/bin/keystone-kappers-editor"
+install -m 755 "$ROOT/packaging/keystone-kapers.sh" "$STAGE/usr/bin/keystone-kapers"
+install -m 755 "$ROOT/packaging/keystone-kapers-editor.sh" "$STAGE/usr/bin/keystone-kapers-editor"
 
-install -m 644 "$ROOT/packaging/keystone-kappers.desktop" "$STAGE/usr/share/applications/keystone-kappers.desktop"
-install -m 644 "$ROOT/packaging/keystone-kappers-editor.desktop" "$STAGE/usr/share/applications/keystone-kappers-editor.desktop"
-install -m 644 "$ROOT/icon.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/keystone-kappers.png"
+install -m 644 "$ROOT/packaging/keystone-kapers.desktop" "$STAGE/usr/share/applications/keystone-kapers.desktop"
+install -m 644 "$ROOT/packaging/keystone-kapers-editor.desktop" "$STAGE/usr/share/applications/keystone-kapers-editor.desktop"
+install -m 644 "$ROOT/icon.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/keystone-kapers.png"
 install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PKG/README.md"
 
 cp -a "$ROOT/Level01.json" "$ROOT/icon.png" "$ROOT/assets" "$ROOT/resources" "$STAGE/usr/share/$PKG/"
@@ -105,8 +105,8 @@ Architecture: $ARCH
 Installed-Size: $INSTALLED_SIZE
 Depends: libc6, libgl1, libegl1, libx11-6, libxext6, libxrender1, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render-util0, libxcb-shape0, libxcb-xinerama0, libxcb-xkb1, libfontconfig1, libfreetype6, libdbus-1-3, libasound2t64 | libasound2
 Maintainer: EdFasano70 <edfasano70@gmail.com>
-Homepage: https://github.com/edfasano70/keystone-kappers-tribute
-Description: Juego y editor de niveles de Keystone Kappers Tribute
+Homepage: https://github.com/edfasano70/keystone-kapers-tribute
+Description: Juego y editor de niveles de Keystone Kapers Tribute
  Incluye el juego de plataformas en pygame y el editor de niveles en PyQt6.
  Permite crear bloques, pantallas, conexiones y teleports, y jugar el
  proyecto guardado en Level01.json.

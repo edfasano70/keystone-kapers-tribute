@@ -1,7 +1,7 @@
 # Plantilla: aplicación de escritorio con PyQt6
 
 Guía de referencia para arrancar una nueva app de escritorio copiando la estructura y las
-convenciones de `skill-pyqt6`. Reemplaza `kkle` / `Keystone Kappers Level Editor` por el nombre real.
+convenciones de `skill-pyqt6`. Reemplaza `kkle` / `Keystone Kapers Level Editor` por el nombre real.
 
 ## 1. Estructura plana
 
@@ -393,7 +393,7 @@ Siempre ejecuta `pytest` tras cambiar el código y `ruff check .` antes de termi
 
 ## 12. Checklist para una nueva app
 
-1. Copia la estructura de la sección 1 y renombra `kkle` / `Keystone Kappers Level Editor`.
+1. Copia la estructura de la sección 1 y renombra `kkle` / `Keystone Kapers Level Editor`.
 2. Ajusta `pyproject.toml` (nombre, descripción).
 3. Instala deps: `python3 -m pip install --user --break-system-packages PyQt6 pytest ruff`.
 4. Escribe `main.py` con constantes, estilos, diálogos, `MainWindow` y `main()`.

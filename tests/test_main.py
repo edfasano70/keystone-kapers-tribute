@@ -91,7 +91,7 @@ def test_logo_used_as_app_icon(qapp):
 def test_about_title_en_espanol_dos_lineas(qapp):
     dialogo = AboutDialog()
     textos = [etiqueta.text() for etiqueta in dialogo.findChildren(QLabel)]
-    assert main.ABOUT_TITLE == "Keystone Kappers\nEditor de Niveles"
+    assert main.ABOUT_TITLE == "Keystone Kapers\nEditor de Niveles"
     assert main.ABOUT_TITLE in textos
 
 

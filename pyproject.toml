@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kkle"
 version = "1.0.6"
-description = "Editor de niveles para Keystone Kappers Tribute"
+description = "Editor de niveles para Keystone Kapers Tribute"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["PyQt6>=6.6", "pygame>=2.5", "Pillow>=10"]
