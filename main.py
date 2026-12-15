@@ -554,6 +554,7 @@ class Juego:
         self.invertido_horizontal = False
         self.teclas: set[int] = set()
         self.sonidos = self._cargar_sonidos()
+        self.canal_crono: pygame.mixer.Channel | None = None
         sonido_paso = self.sonidos.get("step")
         duracion_paso = sonido_paso.get_length() if sonido_paso is not None else 0.0
         self.intervalo_paso = duracion_paso + SILENCIO_ENTRE_PASOS
@@ -632,7 +633,9 @@ class Juego:
         self.puntuacion = 0
         self.record = cargar_record()
         self.nivel = 1
+        self.nivel_pendiente = 0
         self.vidas = VIDAS_INICIALES
+        self.vida_extra = True
         self.multiplicador_velocidad_moviles = 1.0
         self.tiempo_reinicio = 0.0
         self.frames_vida, self.duraciones_vida = _cargar_frames_gif(SPRITE_VIDA)
@@ -1267,13 +1270,13 @@ class Juego:
                     break
                 recogible.y = nuevo_y
 
-    def _recoger(self) -> None:
+    def _recoger(self) -> bool:
         offset_x, offset_y = self.offset_colision_jugador
         origen_x = self.x + offset_x
         origen_y = self.y + offset_y
         if self.mascara_finish.overlap(self.mascara_jugador, (origen_x, origen_y)) is not None:
             self._terminar_nivel()
-            return
+            return True
         restantes = []
         recogidos = 0
         peligro = False
@@ -1313,6 +1316,7 @@ class Juego:
         self.pelotas[:] = pelotas_restantes
 
         moviles_eliminados = set()
+        colision_biplano = False
         for movil, mascara, movil_x, movil_y in self.mascaras_moviles:
             if (
                 mascara.overlap(
@@ -1321,7 +1325,10 @@ class Juego:
                 )
                 is not None
             ):
-                peligro = True
+                if movil.clave == CLAVE_BIPLANO:
+                    colision_biplano = True
+                else:
+                    peligro = True
                 moviles_eliminados.add(id(movil))
         if moviles_eliminados:
             self.bloques_moviles[:] = [
@@ -1332,10 +1339,15 @@ class Juego:
         if recogidos:
             self._sumar_puntos(recogidos * PUNTOS_RECOGIBLE)
             self._reproducir_sonido("take")
+        if colision_biplano:
+            self._reproducir_sonido("loose")
+            self._perder_vida_y_reiniciar()
+            return True
         if peligro:
             self._reproducir_sonido("loose")
             self.tiempo_detenido = TIEMPO_DETENIDO
             self.penalizacion_restante += TIEMPO_PENALIZACION
+        return False
 
     def _sumar_puntos(self, puntos: int) -> None:
         if puntos <= 0:
@@ -1347,27 +1359,36 @@ class Juego:
 
     def _subir_nivel(self) -> None:
         self.nivel_completado_numero = self.nivel
-        self.nivel = min(99, self.nivel + 1)
+        self.nivel_pendiente = min(99, self.nivel + 1)
 
     def _perder_vida(self) -> None:
-        if self.vidas <= 0:
+        if self.juego_terminado:
             return
-        self.vidas -= 1
+        if self.vidas > 0:
+            self.vidas -= 1
         if self.vidas == 0:
+            if self.vida_extra:
+                self.vida_extra = False
+                return
             self.teclas.clear()
             self.juego_terminado = True
 
+    def _perder_vida_y_reiniciar(self, aumentar_velocidad: bool = False) -> None:
+        self._perder_vida()
+        if self.juego_terminado:
+            return
+        self._reiniciar_nivel_automatico(aumentar_velocidad=aumentar_velocidad)
+
     def _game_over(self) -> None:
+        self._detener_sonido_crono()
         self.vidas = 0
+        self.vida_extra = False
         self.teclas.clear()
         self.juego_terminado = True
         self.nivel_completado = False
 
     def _agotar_tiempo(self) -> None:
-        self._perder_vida()
-        if self.juego_terminado:
-            return
-        self._reiniciar_nivel_automatico(aumentar_velocidad=False)
+        self._perder_vida_y_reiniciar()
 
     def _iniciar_bonus_hh(self) -> None:
         if self.juego_terminado or self.bonus_hh_restante > 0:
@@ -1379,6 +1400,8 @@ class Juego:
         self.tiempo_detenido = 0.0
         if self.bonus_hh_restante <= 0:
             self._finalizar_bonus_hh()
+            return
+        self._iniciar_sonido_crono()
 
     def _actualizar_bonus_hh(self, dt: float) -> None:
         if self.bonus_hh_restante <= 0:
@@ -1394,6 +1417,7 @@ class Juego:
             self._finalizar_bonus_hh()
 
     def _finalizar_bonus_hh(self) -> None:
+        self._detener_sonido_crono()
         self.bonus_hh_restante = 0
         self.bonus_hh_acumulado = 0.0
         self.tiempo_restante = 0.0
@@ -1657,6 +1681,17 @@ class Juego:
         if sonido is not None:
             sonido.play()
 
+    def _iniciar_sonido_crono(self) -> None:
+        self._detener_sonido_crono()
+        sonido = self.sonidos.get("crono")
+        if sonido is not None:
+            self.canal_crono = sonido.play()
+
+    def _detener_sonido_crono(self) -> None:
+        if self.canal_crono is not None:
+            self.canal_crono.stop()
+            self.canal_crono = None
+
     def _agacharse(self) -> None:
         if self.agachado or self.mascara_agachado is None:
             return
@@ -1766,7 +1801,8 @@ class Juego:
                     self.velocidad_y = 0.0
             if self._intentar_cambio_pantalla():
                 return
-            self._recoger()
+            if self._recoger():
+                return
             en_suelo = self.velocidad_y >= 0 and self._colision(self.x, self.y + 1)
             self.en_aire = not en_suelo
             self.caminando = False
@@ -1810,7 +1846,8 @@ class Juego:
         if self._intentar_cambio_pantalla():
             return
 
-        self._recoger()
+        if self._recoger():
+            return
 
         en_suelo_actual = self.velocidad_y >= 0 and self._colision(self.x, self.y + 1)
         quiere_agacharse = pygame.K_DOWN in self.teclas and en_suelo_actual
@@ -1921,6 +1958,7 @@ class Juego:
     def _reiniciar_juego(self) -> None:
         pantalla_completa = self.pantalla_completa
         tamano_ventana = self.tamano_ventana
+        self._detener_sonido_crono()
         if pygame.mixer.get_init():
             pygame.mixer.stop()
         self.__init__(self.nombre_inicial)
@@ -1930,18 +1968,23 @@ class Juego:
     def _reiniciar_nivel_automatico(self, aumentar_velocidad: bool = True) -> None:
         puntuacion = self.puntuacion
         vidas = self.vidas
+        vida_extra = self.vida_extra
         nivel = self.nivel
+        nivel_pendiente = self.nivel_pendiente
         multiplicador = self.multiplicador_velocidad_moviles
         if aumentar_velocidad:
             multiplicador *= FACTOR_VELOCIDAD_MOVILES
         pantalla_completa = self.pantalla_completa
         tamano_ventana = self.tamano_ventana
+        self._detener_sonido_crono()
         if pygame.mixer.get_init():
             pygame.mixer.stop()
         self.__init__(self.nombre_inicial)
         self.puntuacion = puntuacion
         self.vidas = vidas
-        self.nivel = nivel
+        self.vida_extra = vida_extra
+        self.nivel = nivel_pendiente or nivel
+        self.nivel_pendiente = 0
         self.multiplicador_velocidad_moviles = multiplicador
         self.pantalla_completa = pantalla_completa
         self.tamano_ventana = tamano_ventana

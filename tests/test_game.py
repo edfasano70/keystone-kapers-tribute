@@ -297,10 +297,31 @@ def test_bloque_gif_animado_avanza(pygame_display, monkeypatch, tmp_path):
     partida._actualizar_mascara_moviles()
     sonidos = []
     monkeypatch.setattr(partida, "_reproducir_sonido", sonidos.append)
+    vidas_antes = partida.vidas
     partida._recoger()
-    assert partida.bloques_moviles == []
+    assert partida.vidas == vidas_antes - 1
+    assert partida.juego_terminado is False
+    assert partida.bloques_moviles[0].x == 32.0
+    assert partida.tiempo_detenido == 0.0
+    assert partida.tiempo_restante == juego.TIEMPO_INICIAL
     assert sonidos == ["loose"]
-    assert partida.tiempo_detenido == juego.TIEMPO_DETENIDO
+
+    movil = partida.bloques_moviles[0]
+    movil.x = 16
+    partida.x = 16
+    partida._actualizar_mascara_moviles()
+    partida.vidas = 1
+    partida._recoger()
+    assert partida.vidas == 0
+    assert partida.vida_extra is False
+    assert partida.juego_terminado is False
+
+    movil = partida.bloques_moviles[0]
+    movil.x = 16
+    partida.x = 16
+    partida._actualizar_mascara_moviles()
+    partida._recoger()
+    assert partida.juego_terminado is True
 
 
 def test_market_car_se_mueve_mas_lento(pygame_display, monkeypatch, tmp_path):
@@ -407,7 +428,7 @@ def test_reinicio_automatico_conserva_puntuacion_y_acelera_moviles(
 
     assert partida.puntuacion == 500 + 10 * juego.PUNTOS_POR_SEGUNDO
     assert partida.tiempo_reinicio == juego.ESPERA_REINICIO_NIVEL
-    assert partida.nivel == 2
+    assert partida.nivel == 1
 
     partida._actualizar(2.9)
     assert partida.juego_terminado is True
@@ -479,6 +500,24 @@ def test_hh_avanza_y_termina_nivel_al_tocar_k(pygame_display, monkeypatch, tmp_p
     partida._actualizar_hh(0.0)
     assert partida.hh.x == juego.ANCHO - 32
 
+    class CanalFalso:
+        def __init__(self):
+            self.detenido = False
+
+        def stop(self):
+            self.detenido = True
+
+    class SonidoFalso:
+        def __init__(self):
+            self.canal = CanalFalso()
+            self.reproducciones = 0
+
+        def play(self):
+            self.reproducciones += 1
+            return self.canal
+
+    sonido_crono = SonidoFalso()
+    partida.sonidos["crono"] = sonido_crono
     partida.hh.x = partida.x
     partida.hh.y = partida.y
     partida.tiempo_restante = 10.2
@@ -489,6 +528,9 @@ def test_hh_avanza_y_termina_nivel_al_tocar_k(pygame_display, monkeypatch, tmp_p
     assert partida.bonus_hh_restante == 11
     assert partida.juego_terminado is False
     assert partida.tiempo_restante == 10.2
+    assert sonido_crono.reproducciones == 1
+    assert partida.canal_crono is sonido_crono.canal
+    assert sonido_crono.canal.detenido is False
     for incremento in range(1, 12):
         partida._actualizar(0.02)
         assert partida.puntuacion == incremento * juego.PUNTOS_POR_SEGUNDO
@@ -496,9 +538,15 @@ def test_hh_avanza_y_termina_nivel_al_tocar_k(pygame_display, monkeypatch, tmp_p
     assert partida.juego_terminado is True
     assert partida.nivel_completado is True
     assert partida.tiempo_restante == 0.0
+    assert sonido_crono.canal.detenido is True
+    assert partida.canal_crono is None
     assert partida.tiempo_reinicio == juego.ESPERA_REINICIO_NIVEL
-    assert partida.nivel == 2
+    assert partida.nivel == 1
     assert partida.nivel_completado_numero == 1
+
+    partida._actualizar(3.1)
+    assert partida.nivel == 2
+    assert partida.nivel_completado_numero == 0
 
 
 def test_hh_colision_con_finish_provoca_game_over(pygame_display, monkeypatch, tmp_path):
@@ -1026,6 +1074,10 @@ def test_radio_suena_loose_y_detiene_k(pygame_display, monkeypatch, tmp_path):
     partida.vidas = 1
     partida._perder_vida()
     assert partida.vidas == 0
+    assert partida.vida_extra is False
+    assert partida.juego_terminado is False
+
+    partida._perder_vida()
     assert partida.juego_terminado is True
     superficie = pygame.Surface((juego.ANCHO, juego.ALTO), pygame.SRCALPHA)
     partida._dibujar_game_over(superficie)
@@ -1207,6 +1259,13 @@ def test_cronometro_regresivo_detiene_juego(pygame_display, monkeypatch, tmp_pat
     assert partida.tiempo_restante == juego.TIEMPO_INICIAL
 
     partida.vidas = 1
+    partida.tiempo_restante = 0.01
+    partida._actualizar(0.02)
+    assert partida.vidas == 0
+    assert partida.vida_extra is False
+    assert partida.juego_terminado is False
+    assert partida.tiempo_restante == juego.TIEMPO_INICIAL
+
     partida.tiempo_restante = 0.01
     partida._actualizar(0.02)
     assert partida.vidas == 0
@@ -1402,7 +1461,7 @@ def test_finish_termina_nivel_y_suma_tiempo(pygame_display, monkeypatch, tmp_pat
     assert partida.nivel_completado is True
     assert partida.puntuacion == 11 * juego.PUNTOS_POR_SEGUNDO
     assert partida.tiempo_restante == 10.2
-    assert partida.nivel == 2
+    assert partida.nivel == 1
     assert partida.nivel_completado_numero == 1
 
     mensaje = pygame.Surface((juego.ANCHO, juego.ALTO), pygame.SRCALPHA)

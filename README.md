@@ -38,7 +38,7 @@ escaleras decorativas colocadas en la capa `Foreground`.
 main.py            # juego pygame
 main_editor.py     # editor PyQt6
 rutas_app.py       # resolución de rutas de datos/recursos
-assets/sounds/     # efectos de sonido (jump, step, take, loose)
+assets/sounds/     # efectos de sonido (jump, step, take, loose, crono)
 assets/sprites/    # sprites del juego (K, pelota, suelo, ciudad, escaleras...)
 Level01.json      # proyecto completo: bloques, pantallas y personaje principal
 niveles/           # espejo de cada pantalla como <nombre>.json
@@ -151,8 +151,8 @@ La ventana se titula **Keystone Kapers Tribute - <proyecto sin extensión>**.
   salir por un borde reaparece por el contrario. Su máscara de colisión sigue el
   movimiento y la animación, y el sprite se voltea horizontalmente cuando avanza hacia
   la izquierda.
-- El coche de mercado (`MC`) se comporta igual que el biplano, con la misma regla de
-  dirección inicial y volteo del sprite, pero a 150 px/s.
+- El coche de mercado (`MC`) se mueve con la misma regla de dirección inicial y volteo
+  del sprite que el biplano, pero a 150 px/s.
 - La bolsa de oro (`Bag of Gold`) y la maleta (`Suitcase`) caen por gravedad y se detienen
   sobre el terreno. Si K las toca, desaparecen y suena `take.wav`.
 - El radio (`Radio`) también cae por gravedad; al tocarlo desaparece, suena `loose.wav`,
@@ -164,17 +164,19 @@ La ventana se titula **Keystone Kapers Tribute - <proyecto sin extensión>**.
   restantes y el multiplicador de velocidad actual (sin aumentar la velocidad de los
   enemigos). `F2` reinicia la partida completa.
 - K empieza con **3 vidas** (máximo 3), mostradas con `k_live.gif` en la fila 1,
-  columnas 0–2. Solo se pierde una vida al agotarse el cronómetro; los choques con
-  pelota, biplano, Market Car o radio ya no restan vidas. Al perder la última vida
-  aparece **GAME OVER** centrado en pantalla y el juego se detiene (`F2` reinicia).
+  columnas 0–2. Se pierde una vida al agotarse el cronómetro o al chocar con un biplano;
+  los choques con pelota, Market Car o radio no restan vidas. Al llegar a 0 vidas K aún
+  conserva una vida extra no mostrada; **GAME OVER** aparece recién al perder también esa
+  vida, por cualquiera de esas vías, y el juego se detiene (`F2` reinicia).
 - Puntuación en la fila 0, columna 7, dibujada con los mismos frames de `numbers.gif`
   teñidos de blanco; cada maleta o bolsa de oro recogida suma 50 puntos.
 - El récord se guarda en `record.json` y se muestra como **HI** seguido de la mejor
   puntuación en la esquina superior derecha, con las letras de `alphabet.gif` y los
   frames de `numbers.gif`.
 - Un contador de nivel de dos dígitos, centrado en la fila 0, empieza en **01** y sube
-  hasta **99** cada vez que K completa un nivel. Al completarlo se muestra en el centro
-  de la pantalla `LEVEL XX COMPLETE!` con las letras de `alphabet.gif`.
+  hasta **99** al comenzar el nivel siguiente después de completar uno. Durante la pausa
+  de finalización sigue mostrando el nivel completado, y en el centro aparece
+  `LEVEL XX COMPLETE!` con las letras de `alphabet.gif`.
 - El bloque **finish** termina el nivel y añade 100 puntos por cada segundo restante.
 - Al completar el nivel, tras 3 segundos se reinicia automáticamente conservando la
   puntuación y las vidas; el cronómetro vuelve a 90 s y las pelotas, biplanos, Market
@@ -186,24 +188,29 @@ La ventana se titula **Keystone Kapers Tribute - <proyecto sin extensión>**.
   los estados desde los JSON.
 - La puntuación ocupa la fila 0; el cronómetro y las vidas se dibujan en la fila 1,
   dentro de la franja superior de 64 px.
-- Sonidos desde `assets/sounds/`: salto y pasos al caminar, `take.wav` al recoger y
-  `loose.wav` al activar el radio.
+- Sonidos desde `assets/sounds/`: salto y pasos al caminar, `take.wav` al recoger,
+  `loose.wav` al tocar el radio, la pelota o un biplano, y `crono.wav` durante la
+  cuenta regresiva de HH.
 - Colisiones por máscara de píxeles visibles (alpha > 0) para K, HH, los bloques
   colisionables y la pelota.
 - La pelota rebota en el suelo y se mueve a 120 px/s hacia la derecha si su posición
   inicial está en la mitad izquierda de la pantalla, o hacia la izquierda si está en la
   mitad derecha. Hace wrap horizontal y, al reaparecer por el borde opuesto, recupera su
   altura inicial.
-- Si K toca la pelota o un biplano, el objeto desaparece, suena `loose.wav`, K queda
-  sin control durante 1 segundo (sigue cayendo por gravedad) y el cronómetro pierde
-  10 segundos con una animación de descuento.
+- Si K toca la pelota, el objeto desaparece, suena `loose.wav`, K queda sin control
+  durante 1 segundo (sigue cayendo por gravedad) y el cronómetro pierde 10 segundos con
+  una animación de descuento.
+- Si K toca un biplano, suena `loose.wav`, pierde una vida y el nivel se reinicia desde
+  la pantalla inicial conservando puntuación, vidas restantes y multiplicador actual.
+  Si era la última vida, aparece **GAME OVER** y el juego se detiene.
 - Harry Hooligan (`HH`) se mueve a 75 px/s sin gravedad ni colisiones de terreno. Al
   llegar a un borde usa la conexión de esa pantalla; si no existe, se detiene. Si toca un
   bloque `Teleport` enlazado como salida, aparece en el teleport de entrada y puede
   invertir su dirección.
 - Si K atrapa a HH, se inicia una cuenta regresiva rápida del cronómetro hasta 0; por
-  cada segundo descontado se suman 100 puntos. Al llegar a 0 termina el nivel y se
-  reinicia automáticamente como con el bloque `E`.
+  cada segundo descontado se suman 100 puntos y suena `crono.wav`. Al llegar a 0 se
+  detiene el sonido, termina el nivel y se reinicia automáticamente como con el bloque
+  `E`.
 - Si HH toca el bloque finish (`E`) con píxeles visibles, se provoca GAME OVER inmediato:
   K pierde todas las vidas y no se suman puntos.
 - Si K sale por un lado y ese lado tiene una pantalla conectada, cambia a ella. Las
