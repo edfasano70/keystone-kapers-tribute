@@ -6,7 +6,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 import main as juego
 
@@ -55,6 +55,25 @@ def _crear_gif(ruta, tamano=(32, 64), frames=2):
     return ruta
 
 
+def _crear_gif_ascensor_transparente(ruta):
+    imagenes = []
+    for indice in range(25):
+        imagen = Image.new("RGBA", (juego.TAM_BLOQUE, 288), (0, 0, 0, 0))
+        dibujo = ImageDraw.Draw(imagen)
+        dibujo.rectangle((0, 240, 7, 287), fill=(0, 255, 0, 255))
+        dibujo.point((20, indice), fill=(0, 255, 0, 255))
+        imagenes.append(imagen)
+    imagenes[0].save(
+        ruta,
+        save_all=True,
+        append_images=imagenes[1:],
+        duration=100,
+        loop=0,
+        disposal=2,
+    )
+    return ruta
+
+
 def _escribir_nivel(ruta, matriz, nombre="test", conexiones=None):
     capas = {
         capa: [[VACIO for _ in range(COLS)] for _ in range(FILAS)] for capa in juego.CAPAS_NIVEL
@@ -71,6 +90,137 @@ def _escribir_nivel(ruta, matriz, nombre="test", conexiones=None):
         ),
         encoding="utf-8",
     )
+
+
+def _crear_partida_con_escalon(pygame_display, monkeypatch, tmp_path, imagen):
+    k_gif = _crear_gif(tmp_path / "k.gif", tamano=(32, 64))
+    bloques = {
+        "1": {
+            "letra": "K",
+            "tipo": "Player One",
+            "color": [255, 0, 0],
+            "imagen": str(k_gif),
+            "redimensionar": False,
+            "colisionable": True,
+        },
+        "ST": {
+            "letra": "ST",
+            "tipo": "Platform",
+            "color": [150, 150, 150],
+            "imagen": f"assets/sprites/{imagen}",
+            "redimensionar": False,
+            "colisionable": True,
+        },
+    }
+    _escribir_proyecto(bloques)
+
+    matriz = [[VACIO for _ in range(COLS)] for _ in range(FILAS)]
+    matriz[0][0] = 0
+    matriz[8][5] = 1
+    niveles = tmp_path / "niveles"
+    niveles.mkdir(exist_ok=True)
+    _escribir_nivel(niveles / "test.json", matriz)
+
+    monkeypatch.setattr(juego, "NIVELES_DIR", niveles)
+    monkeypatch.setattr(juego, "SPRITE_REPOSO", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_CARRERA", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_SALTO", k_gif)
+    monkeypatch.setattr(juego, "SONIDOS_DIR", tmp_path / "sounds")
+
+    partida = juego.Juego("test")
+    escalon = partida.escalones[0]
+    for x in range(escalon.x - 16, escalon.x + 96, 4):
+        for y in range(escalon.y - 80, escalon.y + 96):
+            if (
+                partida._escalon_colisionando(
+                    partida.mascara_jugador,
+                    partida.offset_colision_jugador,
+                    x,
+                    y,
+                )
+                is None
+                and partida._escalon_colisionando(
+                    partida.mascara_jugador,
+                    partida.offset_colision_jugador,
+                    x,
+                    y + 1,
+                )
+                is not None
+            ):
+                partida.x = x
+                partida.y = y
+                partida.velocidad_y = 0.0
+                partida._actualizar_escalon_montado(True)
+                return partida, escalon
+    raise AssertionError("No se encontró una posición de apoyo sobre el escalón")
+
+
+def _crear_partida_con_ascensor(
+    pygame_display, monkeypatch, tmp_path, imagen_ascensor="assets/sprites/elevator.gif"
+):
+    k_gif = _crear_gif(tmp_path / "k.gif", tamano=(32, 64))
+    bloques = {
+        "1": {
+            "letra": "K",
+            "tipo": "Player One",
+            "color": [255, 0, 0],
+            "imagen": str(k_gif),
+            "redimensionar": False,
+            "colisionable": True,
+        },
+        "EL": {
+            "letra": "EL",
+            "tipo": "Sprite",
+            "color": [150, 150, 150],
+            "imagen": str(imagen_ascensor),
+            "redimensionar": False,
+            "colisionable": False,
+        },
+    }
+    _escribir_proyecto(bloques)
+
+    capas = {
+        capa: [[VACIO for _ in range(COLS)] for _ in range(FILAS)] for capa in juego.CAPAS_NIVEL
+    }
+    capas["main"][0][0] = 0
+    capas["background"][4][9] = 1
+    niveles = tmp_path / "niveles"
+    niveles.mkdir(exist_ok=True)
+    (niveles / "test.json").write_text(
+        json.dumps(
+            {
+                "nombre": "test",
+                "capas": capas,
+                "conexiones": {},
+                "fondo": [0, 0, 0],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(juego, "NIVELES_DIR", niveles)
+    monkeypatch.setattr(juego, "SPRITE_REPOSO", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_CARRERA", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_SALTO", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_AGACHADO", k_gif)
+    monkeypatch.setattr(juego, "SONIDOS_DIR", tmp_path / "sounds")
+
+    partida = juego.Juego("test")
+    return partida, partida.ascensores[0]
+
+
+def _colocar_k_en_parada_ascensor(partida, ascensor, parada, indice):
+    partida.indices_animacion[ascensor.clave] = indice
+    partida.tiempos_animacion[ascensor.clave] = 0.0
+    partida.ascensores_indice_previo[ascensor.clave] = indice
+    partida.x = ascensor.x
+    partida.y = partida._altura_parada_ascensor(ascensor, parada)
+
+
+def _pulsar_tecla(partida, tecla):
+    pygame.event.clear()
+    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=tecla))
+    partida._manejar_eventos()
 
 
 def test_ruta_imagen_absoluta_rebasa_assets_a_base_dir(monkeypatch, tmp_path):
@@ -322,6 +472,279 @@ def test_bloque_gif_animado_avanza(pygame_display, monkeypatch, tmp_path):
     partida._actualizar_mascara_moviles()
     partida._recoger()
     assert partida.juego_terminado is True
+
+
+def test_ascensor_pausa_tres_segundos_en_frames_de_parada(pygame_display, monkeypatch, tmp_path):
+    k_gif = _crear_gif(tmp_path / "k.gif", tamano=(32, 64))
+    bloques = {
+        "1": {
+            "letra": "K",
+            "tipo": "Player One",
+            "color": [255, 0, 0],
+            "imagen": str(k_gif),
+            "redimensionar": False,
+            "colisionable": True,
+        },
+        "EL": {
+            "letra": "EL",
+            "tipo": "Sprite",
+            "color": [150, 150, 150],
+            "imagen": "assets/sprites/elevator.gif",
+            "redimensionar": False,
+            "colisionable": False,
+        },
+    }
+    _escribir_proyecto(bloques)
+
+    matriz = [[VACIO for _ in range(COLS)] for _ in range(FILAS)]
+    matriz[0][0] = 0
+    matriz[5][5] = 1
+    niveles = tmp_path / "niveles"
+    niveles.mkdir()
+    _escribir_nivel(niveles / "test.json", matriz)
+
+    monkeypatch.setattr(juego, "NIVELES_DIR", niveles)
+    monkeypatch.setattr(juego, "SPRITE_REPOSO", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_CARRERA", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_SALTO", k_gif)
+    monkeypatch.setattr(juego, "SONIDOS_DIR", tmp_path / "sounds")
+
+    partida = juego.Juego("test")
+    frames, duraciones, _offset = partida.animaciones_bloques["EL"]
+    assert len(frames) == 25
+    for indice, duracion in enumerate(duraciones):
+        esperada = 3.0 if indice + 1 in juego.FRAMES_PARADA_ASCENSOR else 0.1
+        assert duracion == esperada
+
+
+@pytest.mark.parametrize(("parada", "indice"), [(0, 4), (1, 12)])
+def test_k_toma_ascensor_con_arriba_en_paradas_inferiores(
+    pygame_display, monkeypatch, tmp_path, parada, indice
+):
+    partida, ascensor = _crear_partida_con_ascensor(pygame_display, monkeypatch, tmp_path)
+    _colocar_k_en_parada_ascensor(partida, ascensor, parada, indice)
+
+    _pulsar_tecla(partida, pygame.K_UP)
+
+    assert partida.ascensor_pasajero is ascensor
+    assert partida.x == ascensor.x
+    assert partida.y == partida._altura_parada_ascensor(ascensor, parada)
+
+
+def test_ascensor_sube_con_k_y_k_baja_con_abajo(pygame_display, monkeypatch, tmp_path):
+    partida, ascensor = _crear_partida_con_ascensor(pygame_display, monkeypatch, tmp_path)
+    _colocar_k_en_parada_ascensor(partida, ascensor, 0, 4)
+
+    _pulsar_tecla(partida, pygame.K_UP)
+    assert partida.ascensor_pasajero is ascensor
+
+    partida.teclas.add(pygame.K_RIGHT)
+    partida.indices_animacion[ascensor.clave] = 12
+    partida._actualizar(0.0)
+    assert partida.ascensor_pasajero is ascensor
+    assert partida.x == ascensor.x
+    assert partida.y == partida._altura_parada_ascensor(ascensor, 1)
+    assert partida.y == 256
+
+    _pulsar_tecla(partida, pygame.K_DOWN)
+    assert partida.ascensor_pasajero is None
+    assert partida.agachado is False
+    assert pygame.K_DOWN not in partida.teclas
+    assert partida.y == 256
+
+    partida.teclas.discard(pygame.K_RIGHT)
+    _pulsar_tecla(partida, pygame.K_UP)
+    assert partida.ascensor_pasajero is ascensor
+
+    partida.indices_animacion[ascensor.clave] = 20
+    partida._actualizar(0.0)
+    assert partida.ascensor_pasajero is ascensor
+    assert partida.y == partida._altura_parada_ascensor(ascensor, 2)
+    assert partida.y == 160
+
+    _pulsar_tecla(partida, pygame.K_DOWN)
+    assert partida.ascensor_pasajero is None
+    assert partida.agachado is False
+    assert partida.y == 160
+
+
+def test_ascensor_no_lleva_k_abajo_al_cerrar_ciclo_ni_se_toma_en_superior(
+    pygame_display, monkeypatch, tmp_path
+):
+    partida, ascensor = _crear_partida_con_ascensor(pygame_display, monkeypatch, tmp_path)
+    _colocar_k_en_parada_ascensor(partida, ascensor, 1, 12)
+    assert partida._tomar_ascensor() is True
+
+    partida.indices_animacion[ascensor.clave] = 20
+    partida._actualizar(0.0)
+    assert partida.ascensor_pasajero is ascensor
+    assert partida.y == 160
+
+    partida.indices_animacion[ascensor.clave] = 0
+    partida._actualizar(0.0)
+    assert partida.ascensor_pasajero is None
+    assert partida.y == 160
+
+    _colocar_k_en_parada_ascensor(partida, ascensor, 2, 20)
+    _pulsar_tecla(partida, pygame.K_UP)
+    assert partida.ascensor_pasajero is None
+
+
+def test_ascensor_requiere_cabina_abierta_y_respeta_penalizacion(
+    pygame_display, monkeypatch, tmp_path
+):
+    partida, ascensor = _crear_partida_con_ascensor(pygame_display, monkeypatch, tmp_path)
+
+    _colocar_k_en_parada_ascensor(partida, ascensor, 0, 8)
+    assert partida._tomar_ascensor() is False
+
+    _colocar_k_en_parada_ascensor(partida, ascensor, 0, 4)
+    partida.x = ascensor.x + 64
+    assert partida._tomar_ascensor() is False
+
+    _colocar_k_en_parada_ascensor(partida, ascensor, 0, 4)
+    partida.agachado = True
+    assert partida._tomar_ascensor() is False
+    partida.agachado = False
+
+    partida.en_aire = True
+    assert partida._tomar_ascensor() is False
+    partida.en_aire = False
+
+    partida.tiempo_detenido = 1.0
+    assert partida._tomar_ascensor() is False
+    partida.tiempo_detenido = 0.0
+    assert partida._tomar_ascensor() is True
+
+    partida.tiempo_detenido = 1.0
+    partida.indices_animacion[ascensor.clave] = 12
+    partida._actualizar(0.0)
+    assert partida.ascensor_pasajero is ascensor
+    assert partida.y == partida._altura_parada_ascensor(ascensor, 1)
+    assert partida.tiempo_detenido == 1.0
+
+    _pulsar_tecla(partida, pygame.K_DOWN)
+    assert partida.ascensor_pasajero is ascensor
+    assert partida.agachado is False
+    assert pygame.K_DOWN not in partida.teclas
+
+    partida.tiempo_detenido = 0.0
+    _pulsar_tecla(partida, pygame.K_DOWN)
+    assert partida.ascensor_pasajero is None
+    assert partida.agachado is False
+    assert pygame.K_DOWN not in partida.teclas
+
+    _pulsar_tecla(partida, pygame.K_DOWN)
+    assert pygame.K_DOWN in partida.teclas
+
+
+def test_ascensor_pasajero_se_dibuja_delante_de_k(pygame_display, monkeypatch, tmp_path):
+    ascensor_gif = _crear_gif_ascensor_transparente(tmp_path / "elevator.gif")
+    partida, ascensor = _crear_partida_con_ascensor(
+        pygame_display, monkeypatch, tmp_path, ascensor_gif
+    )
+    _colocar_k_en_parada_ascensor(partida, ascensor, 0, 4)
+    x = ascensor.x + 4
+    y = ascensor.y + 260
+    x_k = ascensor.x + 20
+    y_borde = ascensor.y + 220
+    y_encima = ascensor.y + 219
+
+    partida._dibujar()
+    assert partida.superficie_juego.get_at((x, y))[:3] == (255, 0, 0)
+    assert partida.superficie_juego.get_at((x_k, y_borde))[:3] == (0, 0, 0)
+
+    assert partida._tomar_ascensor() is True
+    partida._dibujar()
+    assert partida.superficie_juego.get_at((x, y))[:3] == (0, 255, 0)
+    assert partida.superficie_juego.get_at((x_k, y))[:3] == (255, 0, 0)
+    assert partida.superficie_juego.get_at((x_k, y_borde))[:3] == (255, 0, 0)
+    assert partida.superficie_juego.get_at((x_k, y_encima))[:3] == (0, 0, 0)
+
+    assert partida._bajar_ascensor() is True
+    partida._dibujar()
+    assert partida.superficie_juego.get_at((x, y))[:3] == (255, 0, 0)
+    assert partida.superficie_juego.get_at((x_k, y_borde))[:3] == (0, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("imagen", "dx_esperado"),
+    [("steps_left.gif", -4), ("steps_right.gif", 4)],
+)
+def test_k_montado_se_arrastra_con_el_escalon(
+    pygame_display, monkeypatch, tmp_path, imagen, dx_esperado
+):
+    partida, escalon = _crear_partida_con_escalon(pygame_display, monkeypatch, tmp_path, imagen)
+    assert escalon.vx == dx_esperado * 10
+    assert escalon.vy == -40.0
+    assert len(partida.mascaras_animaciones_escalones["ST"]) == 4
+    assert partida.escalon_montado is escalon
+
+    x_inicial, y_inicial = partida.x, partida.y
+    partida._arrastrar_escalon(0.1)
+    assert partida.x == x_inicial + dx_esperado
+    assert partida.y == y_inicial - 4
+
+
+@pytest.mark.parametrize(
+    ("imagen", "tecla", "direccion"),
+    [
+        ("steps_left.gif", pygame.K_LEFT, -1),
+        ("steps_left.gif", pygame.K_RIGHT, 1),
+        ("steps_right.gif", pygame.K_LEFT, -1),
+        ("steps_right.gif", pygame.K_RIGHT, 1),
+    ],
+)
+def test_k_cambia_de_direccion_sobre_escalon(
+    pygame_display, monkeypatch, tmp_path, imagen, tecla, direccion
+):
+    partida, _escalon = _crear_partida_con_escalon(pygame_display, monkeypatch, tmp_path, imagen)
+    x_inicial = partida.x
+    partida.teclas.add(tecla)
+    for _ in range(12):
+        partida._actualizar(1 / 60)
+    assert (partida.x - x_inicial) * direccion > 30
+
+
+@pytest.mark.parametrize("imagen", ["steps_left.gif", "steps_right.gif"])
+def test_k_salta_desde_escalon(pygame_display, monkeypatch, tmp_path, imagen):
+    partida, escalon = _crear_partida_con_escalon(pygame_display, monkeypatch, tmp_path, imagen)
+    y_inicial = partida.y
+    partida._iniciar_salto()
+    assert partida.velocidad_y < 0
+    assert partida.escalon_salto is escalon
+    assert partida.escalon_montado is None
+
+    for _ in range(12):
+        partida._actualizar(1 / 60)
+    assert partida.y < y_inicial - 30
+    assert partida.escalon_montado is None
+
+
+def test_escalon_arrastra_k_agachado_y_en_penalizacion(pygame_display, monkeypatch, tmp_path):
+    partida, escalon = _crear_partida_con_escalon(
+        pygame_display, monkeypatch, tmp_path, "steps_right.gif"
+    )
+    partida._agacharse()
+    partida._actualizar_escalon_montado(True)
+    assert partida.agachado is True
+    assert partida.escalon_montado is escalon
+
+    partida.teclas.add(pygame.K_DOWN)
+    x_antes = partida.x
+    partida._actualizar(0.1)
+    assert partida.agachado is True
+    assert partida.x == x_antes + 4
+
+    partida.teclas.clear()
+    assert partida._levantarse() is True
+    partida.velocidad_y = 0.0
+    partida._actualizar_escalon_montado(True)
+    assert partida.escalon_montado is escalon
+    partida.tiempo_detenido = 1.0
+    x_antes = partida.x
+    partida._actualizar(0.1)
+    assert partida.x == x_antes + 4
 
 
 def test_market_car_se_mueve_mas_lento(pygame_display, monkeypatch, tmp_path):

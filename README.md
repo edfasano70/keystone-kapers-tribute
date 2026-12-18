@@ -2,10 +2,14 @@
 
 Editor de niveles en PyQt6 y juego en pygame para Keystone Kapers Tribute.
 
-Versión actual: **1.0.6**.
+Versión actual: **1.1.0**.
 
 ## Novedades recientes
 
+- Ascensor animado `elevator.gif`: paradas con pausa, transporte de K entre paradas y
+  dibujo del pasajero delante de K respetando la transparencia del sprite.
+- Escalones transportadores `Steps Left` y `Steps Right`, que mueven a K mientras está
+  apoyado en ellos.
 - Ayuda `F1` / `H` en inglés, dibujada con `alphabet.gif`, `numbers.gif` y `symbols.gif`;
   ya no requiere fuentes TTF.
 - Confirmación de salida `ARE YOU SURE? (Y/N)` y textos de `GAME OVER` y
@@ -29,8 +33,9 @@ Versión actual: **1.0.6**.
 ### Vista previa del nivel
 ![Vista previa del nivel](docs/vista_previa.png)
 
-Las capturas del juego, el editor y la vista previa usan `screen07` para mostrar las
-escaleras decorativas colocadas en la capa `Foreground`.
+Las capturas del juego, el editor y la vista previa usan `screen07` para mostrar los
+escalones `Steps Left` y las escaleras decorativas colocadas en la capa `Foreground`. El
+editor de bloques muestra el bloque `Elevator`.
 
 ## Estructura
 
@@ -144,6 +149,21 @@ La ventana se titula **Keystone Kapers Tribute - <proyecto sin extensión>**.
 - Los bloques con GIF multi-frame reproducen sus frames en el juego, tanto si son
   entidades dinámicas como si están fijos en una capa. La colisión usa el primer frame;
   la miniatura y la vista previa del editor muestran también el primer frame.
+- El ascensor (`elevator.gif`) pausa 3 segundos en los frames 1, 5, 9, 13, 17 y 21.
+  K lo toma con `↑` si está de pie, dentro de la cabina, en una parada inferior o
+  intermedia, con la cabina abierta y sin penalización. Con `↓` se baja en la parada
+  actual, consume la tecla y no se agacha. Durante el trayecto K queda fijado a la
+  cabina y solo se transporta hacia arriba entre paradas; en la parada superior no se
+  puede montar, y si la animación vuelve de la superior a la inferior K se libera sin
+  bajar. La penalización impide entrar o salir, pero no impide el transporte. Mientras
+  K es pasajero, el frame actual del ascensor se dibuja por delante de K respetando la
+  transparencia del GIF y K se dibuja 4 px más arriba; al salir vuelve a su capa normal.
+- Los escalones (`steps_left.gif` y `steps_right.gif`) son plataformas transportadoras:
+  mientras K está apoyado en ellos se mueve con la animación a 40 px/s en cada eje
+  (izquierda/arriba o derecha/arriba), incluso agachado o durante una penalización. K
+  puede moverse izquierda/derecha sobre el escalón y saltar desde él; al saltar se
+  ignora ese escalón mientras sube para no quedar bloqueado. Al dejar de estar apoyado
+  se detiene el arrastre.
 - Las escaleras decorativas (`Stairs Decorative Left` y `Stairs Decorative Right`) son
   bloques decorativos no colisionables y se dibujan sobre el escenario.
 - El biplano se mueve a 250 px/s hacia la derecha si su posición inicial está en la

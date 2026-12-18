@@ -33,6 +33,19 @@ SPRITE_SIMBOLOS = BASE_DIR / "assets" / "sprites" / "symbols.gif"
 SIMBOLOS = "!()/?"
 ESCALA_DURACION_REPOSO = 2.0
 FACTOR_VELOCIDAD_ANIMACION = 0.5
+NOMBRE_SPRITE_ASCENSOR = "elevator.gif"
+FRAMES_PARADA_ASCENSOR = (1, 5, 9, 13, 17, 21)
+DURACION_PARADA_ASCENSOR = 3.0
+ASCENSOR_PARADAS_FRAMES = ((0, 8), (9, 16), (17, 24))
+ASCENSOR_FRAMES_APERTURA = ((1, 7), (9, 15), (17, 23))
+ASCENSOR_ALTURAS_PARADA = (224, 128, 32)
+ASCENSOR_PARADA_SUPERIOR = len(ASCENSOR_ALTURAS_PARADA) - 1
+AJUSTE_Y_ASCENSOR = -4
+VELOCIDAD_ESCALONES = 40.0
+TRANSPORTES_ESCALONES = {
+    "steps_left.gif": (-VELOCIDAD_ESCALONES, -VELOCIDAD_ESCALONES),
+    "steps_right.gif": (VELOCIDAD_ESCALONES, -VELOCIDAD_ESCALONES),
+}
 
 COLS = 20
 FILAS = 15
@@ -458,6 +471,15 @@ def _cargar_frames_gif(
         return [], []
 
 
+def _ajustar_duraciones_animacion(ruta: Path, duraciones: list[float]) -> list[float]:
+    if ruta.name.lower() == NOMBRE_SPRITE_ASCENSOR:
+        for frame in FRAMES_PARADA_ASCENSOR:
+            indice = frame - 1
+            if indice < len(duraciones):
+                duraciones[indice] = DURACION_PARADA_ASCENSOR
+    return duraciones
+
+
 def calcular_destino(ancho_ventana: int, alto_ventana: int) -> tuple[int, int, int, int]:
     ancho_ventana = max(1, ancho_ventana)
     alto_ventana = max(1, alto_ventana)
@@ -501,6 +523,24 @@ class BloqueMovil:
 
 
 @dataclass
+class Escalon:
+    clave: str
+    capa: str
+    x: int
+    y: int
+    vx: float
+    vy: float
+
+
+@dataclass
+class Ascensor:
+    clave: str
+    capa: str
+    x: int
+    y: int
+
+
+@dataclass
 class Recogible:
     clave: str
     capa: str
@@ -520,6 +560,8 @@ class EstadoPantalla:
     recogibles: list[Recogible]
     pelotas: list[Pelota]
     bloques_moviles: list[BloqueMovil]
+    escalones: list[Escalon]
+    ascensores: list[Ascensor]
     mascara_colision: pygame.Mask
     mascara_finish: pygame.Mask
     fondo: pygame.Surface
@@ -541,6 +583,12 @@ class Juego:
         self.clave_jugador = ""
         self.hh: ActorHH | None = None
         self.hh_cooldown = 0.0
+        self.escalon_montado: Escalon | None = None
+        self.escalon_salto: Escalon | None = None
+        self.acumulado_escalon_x = 0.0
+        self.acumulado_escalon_y = 0.0
+        self.ascensor_pasajero: Ascensor | None = None
+        self.ascensores_indice_previo: dict[str, int] = {}
         self.x = 0
         self.y = 0
         self._buscar_jugador()
@@ -786,6 +834,53 @@ class Juego:
                         matriz[fila][col] = VACIO
         return recogibles, pelotas, bloques_moviles
 
+    def _extraer_escalones(self, capas: dict[str, list[list[int]]]) -> list[Escalon]:
+        escalones = []
+        for capa in CAPAS_NIVEL:
+            matriz = capas[capa]
+            for fila in range(FILAS):
+                for col in range(COLS):
+                    valor = matriz[fila][col]
+                    if valor == VACIO:
+                        continue
+                    clave = CLAVES_BLOQUE[valor]
+                    traslacion = self.traslaciones_escalones.get(clave)
+                    if traslacion is None:
+                        continue
+                    escalones.append(
+                        Escalon(
+                            clave=clave,
+                            capa=capa,
+                            x=col * TAM_BLOQUE,
+                            y=fila * TAM_BLOQUE,
+                            vx=traslacion[0],
+                            vy=traslacion[1],
+                        )
+                    )
+        return escalones
+
+    def _extraer_ascensores(self, capas: dict[str, list[list[int]]]) -> list[Ascensor]:
+        ascensores = []
+        for capa in CAPAS_NIVEL:
+            matriz = capas[capa]
+            for fila in range(FILAS):
+                for col in range(COLS):
+                    valor = matriz[fila][col]
+                    if valor == VACIO:
+                        continue
+                    clave = CLAVES_BLOQUE[valor]
+                    if clave not in self.claves_ascensores:
+                        continue
+                    ascensores.append(
+                        Ascensor(
+                            clave=clave,
+                            capa=capa,
+                            x=col * TAM_BLOQUE,
+                            y=fila * TAM_BLOQUE,
+                        )
+                    )
+        return ascensores
+
     def _crear_estado_pantalla(self, nombre: str) -> EstadoPantalla:
         nivel = cargar_nivel(nombre)
         capas = nivel["capas"]
@@ -800,6 +895,8 @@ class Juego:
             recogibles=recogibles,
             pelotas=pelotas,
             bloques_moviles=bloques_moviles,
+            escalones=self._extraer_escalones(capas),
+            ascensores=self._extraer_ascensores(capas),
             mascara_colision=self._construir_mascara_colision(capas),
             mascara_finish=self._construir_mascara_finish(capas),
             fondo=pygame.Surface((ANCHO, ALTO)).convert(),
@@ -835,6 +932,17 @@ class Juego:
         self.recogibles = estado.recogibles
         self.pelotas = estado.pelotas
         self.bloques_moviles = estado.bloques_moviles
+        self.escalones = estado.escalones
+        self.escalon_montado = None
+        self.escalon_salto = None
+        self.acumulado_escalon_x = 0.0
+        self.acumulado_escalon_y = 0.0
+        self.ascensores = estado.ascensores
+        self.ascensor_pasajero = None
+        self.ascensores_indice_previo = {
+            ascensor.clave: self.indices_animacion.get(ascensor.clave, 0)
+            for ascensor in estado.ascensores
+        }
         self._reiniciar_dinamicos()
         self.mascara_colision = estado.mascara_colision
         self.mascara_finish = estado.mascara_finish
@@ -1013,6 +1121,9 @@ class Juego:
         self,
     ) -> dict[str, tuple[list[pygame.Surface], list[float], tuple[int, int]]]:
         animaciones = {}
+        self.claves_ascensores: set[str] = set()
+        self.traslaciones_escalones: dict[str, tuple[float, float]] = {}
+        self.mascaras_animaciones_escalones: dict[str, list[pygame.Mask]] = {}
         for clave, bloque in self.bloques.items():
             ruta = _ruta_imagen(bloque["imagen"])
             if ruta is None or ruta.suffix.lower() != ".gif":
@@ -1020,6 +1131,7 @@ class Juego:
             frames, duraciones = _cargar_frames_gif(ruta)
             if len(frames) < 2:
                 continue
+            duraciones = _ajustar_duraciones_animacion(ruta, duraciones)
             if clave == CLAVE_HH:
                 duraciones = [d * FACTOR_VELOCIDAD_ANIMACION for d in duraciones]
             preparadas = []
@@ -1032,6 +1144,18 @@ class Juego:
                 preparadas.append(preparada)
             if preparadas:
                 animaciones[clave] = (preparadas, duraciones, offset)
+                if ruta.name.lower() == NOMBRE_SPRITE_ASCENSOR:
+                    self.claves_ascensores.add(clave)
+                traslacion = TRANSPORTES_ESCALONES.get(ruta.name.lower())
+                if traslacion is not None:
+                    factor = preparadas[0].get_width() / max(1, frames[0].get_width())
+                    self.traslaciones_escalones[clave] = (
+                        traslacion[0] * factor,
+                        traslacion[1] * factor,
+                    )
+                    self.mascaras_animaciones_escalones[clave] = [
+                        pygame.mask.from_surface(frame, threshold=0) for frame in preparadas
+                    ]
         return animaciones
 
     def _preparar_frames_agachado(
@@ -1251,6 +1375,16 @@ class Juego:
         if x < 0 or x + ancho > ANCHO or nuevo_y + alto > ALTO:
             return True
         if self.mascara_colision.overlap(recogible.mascara, (x, nuevo_y)) is not None:
+            return True
+        if (
+            self._escalon_colisionando(
+                recogible.mascara,
+                recogible.offset,
+                int(round(recogible.x)),
+                int(round(y)),
+            )
+            is not None
+        ):
             return True
         for _movil, mascara, movil_x, movil_y in self.mascaras_moviles:
             if mascara.overlap(recogible.mascara, (x - movil_x, nuevo_y - movil_y)) is not None:
@@ -1480,7 +1614,11 @@ class Juego:
                         continue
                     clave = CLAVES_BLOQUE[valor]
                     bloque = self.bloques[clave]
-                    if clave == CLAVE_FINISH or not bloque["colisionable"]:
+                    if (
+                        clave == CLAVE_FINISH
+                        or clave in self.traslaciones_escalones
+                        or not bloque["colisionable"]
+                    ):
                         continue
                     rect = pygame.Rect(col * TAM_BLOQUE, fila * TAM_BLOQUE, TAM_BLOQUE, TAM_BLOQUE)
                     preparada = self.superficies_bloques.get(clave)
@@ -1550,6 +1688,15 @@ class Juego:
                 clave = CLAVES_BLOQUE[valor]
                 if clave not in self.animaciones_bloques:
                     continue
+                if (
+                    self.ascensor_pasajero is not None
+                    and capa != "foreground"
+                    and self.ascensor_pasajero.capa == capa
+                    and self.ascensor_pasajero.clave == clave
+                    and self.ascensor_pasajero.x == col * TAM_BLOQUE
+                    and self.ascensor_pasajero.y == fila * TAM_BLOQUE
+                ):
+                    continue
                 preparada = self._superficie_bloque(clave)
                 if preparada is None:
                     continue
@@ -1558,6 +1705,16 @@ class Juego:
                     imagen,
                     (col * TAM_BLOQUE + offset[0], fila * TAM_BLOQUE + offset[1]),
                 )
+
+    def _dibujar_ascensor_pasajero(self, superficie: pygame.Surface) -> None:
+        ascensor = self.ascensor_pasajero
+        if ascensor is None or ascensor.capa == "foreground":
+            return
+        preparada = self._superficie_bloque(ascensor.clave)
+        if preparada is None:
+            return
+        imagen, offset = preparada
+        superficie.blit(imagen, (ascensor.x + offset[0], ascensor.y + offset[1]))
 
     def _dibujar_dinamicos(self, superficie: pygame.Surface, capa: str) -> None:
         for movil in self.bloques_moviles:
@@ -1593,7 +1750,210 @@ class Juego:
         estado.frente.fill((0, 0, 0, 0))
         self._dibujar_capa_estatica(estado.frente, estado.capas["foreground"])
 
-    def _colision(self, x: int, y: int) -> bool:
+    def _parada_ascensor(self, clave: str, indice: int | None = None) -> int:
+        animacion = self.animaciones_bloques.get(clave)
+        if animacion is None or not animacion[0]:
+            return 0
+        if indice is None:
+            indice = self.indices_animacion.get(clave, 0)
+        indice %= len(animacion[0])
+        for parada, (inicio, fin) in enumerate(ASCENSOR_PARADAS_FRAMES):
+            if inicio <= indice <= fin:
+                return parada
+        return ASCENSOR_PARADA_SUPERIOR
+
+    def _ascensor_abierto(self, clave: str, indice: int | None = None) -> bool:
+        animacion = self.animaciones_bloques.get(clave)
+        if animacion is None or not animacion[0]:
+            return False
+        if indice is None:
+            indice = self.indices_animacion.get(clave, 0)
+        indice %= len(animacion[0])
+        parada = self._parada_ascensor(clave, indice)
+        inicio, fin = ASCENSOR_FRAMES_APERTURA[parada]
+        return inicio <= indice <= fin
+
+    def _altura_parada_ascensor(self, ascensor: Ascensor, parada: int) -> int:
+        return ascensor.y + ASCENSOR_ALTURAS_PARADA[parada]
+
+    def _jugador_en_ascensor(self, ascensor: Ascensor, parada: int) -> bool:
+        centro_x = self.x + self.ancho_jugador / 2
+        dentro_x = ascensor.x <= centro_x <= ascensor.x + TAM_BLOQUE
+        return dentro_x and abs(self.y - self._altura_parada_ascensor(ascensor, parada)) <= 1
+
+    def _tomar_ascensor(self) -> bool:
+        if (
+            self.ascensor_pasajero is not None
+            or self.juego_terminado
+            or self.tiempo_detenido > 0
+            or self.agachado
+            or self.en_aire
+        ):
+            return False
+        for ascensor in self.ascensores:
+            parada = self._parada_ascensor(ascensor.clave)
+            if parada >= ASCENSOR_PARADA_SUPERIOR:
+                continue
+            if not self._ascensor_abierto(ascensor.clave):
+                continue
+            if not self._jugador_en_ascensor(ascensor, parada):
+                continue
+            self.ascensor_pasajero = ascensor
+            self.x = ascensor.x
+            self.y = self._altura_parada_ascensor(ascensor, parada)
+            self.velocidad_y = 0.0
+            self.acumulado_x = 0.0
+            self.acumulado_y = 0.0
+            self.en_aire = False
+            self.caminando = False
+            self.escalon_montado = None
+            self.escalon_salto = None
+            self.acumulado_escalon_x = 0.0
+            self.acumulado_escalon_y = 0.0
+            self.teclas.discard(pygame.K_DOWN)
+            return True
+        return False
+
+    def _bajar_ascensor(self) -> bool:
+        if self.ascensor_pasajero is None or self.tiempo_detenido > 0:
+            return False
+        ascensor = self.ascensor_pasajero
+        parada = self._parada_ascensor(ascensor.clave)
+        self.x = ascensor.x
+        self.y = self._altura_parada_ascensor(ascensor, parada)
+        self.ascensor_pasajero = None
+        self.velocidad_y = 0.0
+        self.acumulado_x = 0.0
+        self.acumulado_y = 0.0
+        self.en_aire = False
+        self.caminando = False
+        self.teclas.discard(pygame.K_DOWN)
+        return True
+
+    def _actualizar_ascensores(self) -> None:
+        transiciones = []
+        nuevos_indices = {}
+        for ascensor in self.ascensores:
+            clave = ascensor.clave
+            indice_actual = self.indices_animacion.get(clave, 0)
+            indice_previo = self.ascensores_indice_previo.get(clave, indice_actual)
+            parada_previa = self._parada_ascensor(clave, indice_previo)
+            parada_actual = self._parada_ascensor(clave, indice_actual)
+            transiciones.append((ascensor, parada_previa, parada_actual))
+            nuevos_indices[clave] = indice_actual
+        for ascensor, parada_previa, parada_actual in transiciones:
+            if self.ascensor_pasajero is not ascensor:
+                continue
+            if parada_actual > parada_previa:
+                self.y = self._altura_parada_ascensor(ascensor, parada_actual)
+                self.velocidad_y = 0.0
+                self.acumulado_y = 0.0
+            elif parada_actual < parada_previa:
+                self.ascensor_pasajero = None
+                self.velocidad_y = 0.0
+                self.acumulado_y = 0.0
+        self.ascensores_indice_previo.update(nuevos_indices)
+
+    def _actualizar_jugador_en_ascensor(self, dt: float) -> None:
+        self.velocidad_y = 0.0
+        self.acumulado_x = 0.0
+        self.acumulado_y = 0.0
+        self.en_aire = False
+        self.caminando = False
+        self.escalon_montado = None
+        self.escalon_salto = None
+        self.tiempo_paso = self.intervalo_paso
+        self.indice_frame_carrera = 0
+        self.tiempo_frame_carrera = 0.0
+        self.indice_frame_salto = 0
+        self.tiempo_frame_salto = 0.0
+        self.indice_frame_reposo, self.tiempo_frame_reposo = self._avanzar_frames(
+            self.frames_reposo,
+            self.duraciones_reposo,
+            self.indice_frame_reposo,
+            self.tiempo_frame_reposo,
+            dt,
+        )
+
+    def _escalon_toca(self, escalon: Escalon, x: int, y: int) -> bool:
+        animacion = self.animaciones_bloques.get(escalon.clave)
+        mascaras = self.mascaras_animaciones_escalones.get(escalon.clave)
+        if animacion is None or not mascaras:
+            return False
+        indice = self.indices_animacion.get(escalon.clave, 0) % len(mascaras)
+        offset_animacion = animacion[2]
+        escalon_x = escalon.x + offset_animacion[0]
+        escalon_y = escalon.y + offset_animacion[1]
+        origen_x = x + self.offset_colision_jugador[0]
+        origen_y = y + self.offset_colision_jugador[1]
+        return (
+            mascaras[indice].overlap(
+                self.mascara_jugador,
+                (origen_x - escalon_x, origen_y - escalon_y),
+            )
+            is not None
+        )
+
+    def _escalon_colisionando(
+        self,
+        mascara: pygame.Mask,
+        offset: tuple[int, int],
+        x: int,
+        y: int,
+        ignorar: Escalon | None = None,
+    ) -> Escalon | None:
+        origen_x = x + offset[0]
+        origen_y = y + offset[1]
+        for escalon in self.escalones:
+            if escalon is ignorar:
+                continue
+            animacion = self.animaciones_bloques.get(escalon.clave)
+            mascaras = self.mascaras_animaciones_escalones.get(escalon.clave)
+            if animacion is None or not mascaras:
+                continue
+            indice = self.indices_animacion.get(escalon.clave, 0) % len(mascaras)
+            offset_animacion = animacion[2]
+            escalon_x = escalon.x + offset_animacion[0]
+            escalon_y = escalon.y + offset_animacion[1]
+            if (
+                mascaras[indice].overlap(
+                    mascara,
+                    (origen_x - escalon_x, origen_y - escalon_y),
+                )
+                is not None
+            ):
+                return escalon
+        return None
+
+    def _actualizar_escalon_montado(self, en_suelo: bool) -> None:
+        if not en_suelo or self.velocidad_y < 0:
+            self.escalon_montado = None
+            self.acumulado_escalon_x = 0.0
+            self.acumulado_escalon_y = 0.0
+            return
+        self.escalon_montado = self._escalon_colisionando(
+            self.mascara_jugador,
+            self.offset_colision_jugador,
+            self.x,
+            self.y + 1,
+        )
+
+    def _arrastrar_escalon(self, dt: float) -> None:
+        if self.escalon_montado is None or self.velocidad_y < 0:
+            self.escalon_montado = None
+            self.acumulado_escalon_x = 0.0
+            self.acumulado_escalon_y = 0.0
+            return
+        self.acumulado_escalon_x += self.escalon_montado.vx * dt
+        self.acumulado_escalon_y += self.escalon_montado.vy * dt
+        dx = int(self.acumulado_escalon_x)
+        self.acumulado_escalon_x -= dx
+        dy = int(self.acumulado_escalon_y)
+        self.acumulado_escalon_y -= dy
+        if dx or dy:
+            self._mover_pixeles(dx, dy, self.escalon_montado, self.escalon_montado)
+
+    def _colision(self, x: int, y: int, ignorar_escalon: Escalon | None = None) -> bool:
         if x < 0 and not self._puede_salir("izquierda"):
             return True
         if x + self.ancho_jugador > ANCHO and not self._puede_salir("derecha"):
@@ -1607,7 +1967,16 @@ class Juego:
         origen_y = y + offset_y
         if self.mascara_colision.overlap(self.mascara_jugador, (origen_x, origen_y)) is not None:
             return True
-        return False
+        return (
+            self._escalon_colisionando(
+                self.mascara_jugador,
+                self.offset_colision_jugador,
+                x,
+                y,
+                ignorar_escalon,
+            )
+            is not None
+        )
 
     def _colision_pelota(self, x: int, y: int) -> bool:
         offset_x, offset_y = self.offset_colision_pelota
@@ -1615,17 +1984,33 @@ class Juego:
         pelota_y = y + offset_y
         if self.mascara_colision.overlap(self.mascara_pelota, (pelota_x, pelota_y)) is not None:
             return True
+        if (
+            self._escalon_colisionando(
+                self.mascara_pelota,
+                self.offset_colision_pelota,
+                x,
+                y,
+            )
+            is not None
+        ):
+            return True
         for _movil, mascara, movil_x, movil_y in self.mascaras_moviles:
             if mascara.overlap(self.mascara_pelota, (pelota_x - movil_x, pelota_y - movil_y)):
                 return True
         return False
 
-    def _mover_pixeles(self, dx: int, dy: int) -> tuple[int, int]:
+    def _mover_pixeles(
+        self,
+        dx: int,
+        dy: int,
+        ignorar_escalon_x: Escalon | None = None,
+        ignorar_escalon_y: Escalon | None = None,
+    ) -> tuple[int, int]:
         hechos_x = 0
         if dx:
             paso = 1 if dx > 0 else -1
             for _ in range(abs(dx)):
-                if self._colision(self.x + paso, self.y):
+                if self._colision(self.x + paso, self.y, ignorar_escalon_x):
                     break
                 self.x += paso
                 hechos_x += paso
@@ -1633,7 +2018,7 @@ class Juego:
         if dy:
             paso = 1 if dy > 0 else -1
             for _ in range(abs(dy)):
-                if self._colision(self.x, self.y + paso):
+                if self._colision(self.x, self.y + paso, ignorar_escalon_y):
                     break
                 self.y += paso
                 hechos_y += paso
@@ -1725,12 +2110,17 @@ class Juego:
         return True
 
     def _iniciar_salto(self) -> None:
-        if self.tiempo_detenido > 0 or self.agachado:
+        if self.ascensor_pasajero is not None or self.tiempo_detenido > 0 or self.agachado:
             return
-        if self.velocidad_y < 0 or not self._colision(self.x, self.y + 1):
+        en_suelo = self.escalon_montado is not None or self._colision(self.x, self.y + 1)
+        if self.velocidad_y < 0 or not en_suelo:
             return
         self.velocidad_y = -VELOCIDAD_SALTO
         self.acumulado_y = 0.0
+        self.escalon_salto = self.escalon_montado
+        self.escalon_montado = None
+        self.acumulado_escalon_x = 0.0
+        self.acumulado_escalon_y = 0.0
         self._reproducir_sonido("jump")
 
     def _actualizar_pelotas(self, dt: float) -> None:
@@ -1782,12 +2172,20 @@ class Juego:
             return
 
         self._actualizar_animaciones(dt)
+        self._actualizar_ascensores()
+        self._arrastrar_escalon(dt)
         self._actualizar_hh(dt)
         if self.juego_terminado:
             return
         self._actualizar_bloques_moviles(dt)
         self._actualizar_recogibles(dt)
         self._actualizar_pelotas(dt)
+
+        if self.ascensor_pasajero is not None:
+            self._actualizar_jugador_en_ascensor(dt)
+            if self.tiempo_detenido > 0:
+                self.tiempo_detenido = max(0.0, self.tiempo_detenido - dt)
+            return
 
         if self.tiempo_detenido > 0:
             self.velocidad_y += GRAVEDAD * dt
@@ -1804,6 +2202,7 @@ class Juego:
             if self._recoger():
                 return
             en_suelo = self.velocidad_y >= 0 and self._colision(self.x, self.y + 1)
+            self._actualizar_escalon_montado(en_suelo)
             self.en_aire = not en_suelo
             self.caminando = False
             self.tiempo_detenido = max(0.0, self.tiempo_detenido - dt)
@@ -1834,9 +2233,20 @@ class Juego:
         pasos_y = int(self.acumulado_y)
         self.acumulado_y -= pasos_y
 
+        ignorar_x = None
+        ignorar_y = None
+        if self.escalon_salto is not None:
+            if self.velocidad_y < 0 or self._escalon_toca(self.escalon_salto, self.x, self.y):
+                ignorar_x = self.escalon_salto
+                ignorar_y = self.escalon_salto
+            else:
+                self.escalon_salto = None
+        elif self.escalon_montado is not None:
+            ignorar_x = self.escalon_montado
+
         hechos_x = 0
         if pasos_x or pasos_y:
-            hechos_x, hechos_y = self._mover_pixeles(pasos_x, pasos_y)
+            hechos_x, hechos_y = self._mover_pixeles(pasos_x, pasos_y, ignorar_x, ignorar_y)
             if hechos_x != pasos_x:
                 self.acumulado_x = 0.0
             if hechos_y != pasos_y:
@@ -1857,6 +2267,7 @@ class Juego:
             self._levantarse()
 
         en_suelo = self.velocidad_y >= 0 and self._colision(self.x, self.y + 1)
+        self._actualizar_escalon_montado(en_suelo)
         self.en_aire = not en_suelo
         self.caminando = bool(vx) and en_suelo and not self.agachado
         if self.en_aire:
@@ -1935,7 +2346,12 @@ class Juego:
                 elif evento.key == pygame.K_RIGHT:
                     self.teclas.add(pygame.K_RIGHT)
                     self.invertido_horizontal = False
+                elif evento.key == pygame.K_UP:
+                    self._tomar_ascensor()
                 elif evento.key == pygame.K_DOWN:
+                    if self.ascensor_pasajero is not None:
+                        self._bajar_ascensor()
+                        continue
                     self.teclas.add(pygame.K_DOWN)
                 elif evento.key == pygame.K_SPACE:
                     self._iniciar_salto()
@@ -2005,26 +2421,27 @@ class Juego:
             pygame.draw.rect(superficie, bloque["color"], rect)
 
     def _dibujar_jugador(self, superficie: pygame.Surface) -> None:
+        ajuste_y = AJUSTE_Y_ASCENSOR if self.ascensor_pasajero is not None else 0
         if self.agachado and self.frames_agachado:
             frames = (
                 self.frames_agachado_espejo if self.invertido_horizontal else self.frames_agachado
             )
             offset_x, offset_y = self.offset_agachado
-            superficie.blit(frames[0], (self.x + offset_x, self.y + offset_y))
+            superficie.blit(frames[0], (self.x + offset_x, self.y + offset_y + ajuste_y))
             return
         if self.en_aire and self.frames_salto:
             frames = self.frames_salto_espejo if self.invertido_horizontal else self.frames_salto
-            superficie.blit(frames[self.indice_frame_salto], (self.x, self.y))
+            superficie.blit(frames[self.indice_frame_salto], (self.x, self.y + ajuste_y))
             return
         if self.caminando and self.frames_carrera:
             frames = (
                 self.frames_carrera_espejo if self.invertido_horizontal else self.frames_carrera
             )
-            superficie.blit(frames[self.indice_frame_carrera], (self.x, self.y))
+            superficie.blit(frames[self.indice_frame_carrera], (self.x, self.y + ajuste_y))
             return
         if self.frames_reposo:
             frames = self.frames_reposo_espejo if self.invertido_horizontal else self.frames_reposo
-            superficie.blit(frames[self.indice_frame_reposo], (self.x, self.y))
+            superficie.blit(frames[self.indice_frame_reposo], (self.x, self.y + ajuste_y))
             return
         if self.superficie_jugador is not None:
             imagen = (
@@ -2033,13 +2450,13 @@ class Juego:
                 else self.superficie_jugador
             )
             offset_x, offset_y = self.offset_jugador
-            superficie.blit(imagen, (self.x + offset_x, self.y + offset_y))
+            superficie.blit(imagen, (self.x + offset_x, self.y + offset_y + ajuste_y))
             return
         bloque = self.bloques[self.clave_jugador]
         pygame.draw.rect(
             superficie,
             bloque["color"],
-            pygame.Rect(self.x, self.y, TAM_BLOQUE, TAM_BLOQUE),
+            pygame.Rect(self.x, self.y + ajuste_y, TAM_BLOQUE, TAM_BLOQUE),
         )
 
     def _dibujar_hh(self, superficie: pygame.Surface) -> None:
@@ -2444,6 +2861,7 @@ class Juego:
         self._dibujar_dinamicos(self.superficie_juego, "main")
         self._dibujar_pelotas(self.superficie_juego)
         self._dibujar_jugador(self.superficie_juego)
+        self._dibujar_ascensor_pasajero(self.superficie_juego)
         self._dibujar_hh(self.superficie_juego)
         self.superficie_juego.blit(self.frente, (0, 0))
         self._dibujar_tiles_animados(self.superficie_juego, "foreground")

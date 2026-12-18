@@ -237,14 +237,14 @@
     "Stairs Left": {
       "letra": "SL",
       "color": [
-        180,
-        230,
-        70
+        154,
+        153,
+        150
       ],
       "tipo": "Sprite",
       "colisionable": true,
       "imagen": "assets/sprites/stairs_left.gif",
-      "descripcion": "",
+      "descripcion": "Escalera automática subiendo a la derecha",
       "redimensionar": false
     },
     "Harry Hooligan": {
@@ -296,6 +296,58 @@
       "tipo": "Decorative",
       "colisionable": false,
       "imagen": "assets/sprites/stairs_decorative_left.gif",
+      "descripcion": "",
+      "redimensionar": false
+    },
+    "Steps Right": {
+      "letra": "SR",
+      "color": [
+        154,
+        153,
+        150
+      ],
+      "tipo": "Platform",
+      "colisionable": true,
+      "imagen": "assets/sprites/steps_right.gif",
+      "descripcion": "Escalera automática subiendo a la derecha",
+      "redimensionar": false
+    },
+    "Steps Left": {
+      "letra": "SL",
+      "color": [
+        154,
+        153,
+        150
+      ],
+      "tipo": "Platform",
+      "colisionable": true,
+      "imagen": "assets/sprites/steps_left.gif",
+      "descripcion": "Steps Automatic Left",
+      "redimensionar": false
+    },
+    "Elevator": {
+      "letra": "E",
+      "color": [
+        150,
+        150,
+        150
+      ],
+      "tipo": "Sprite",
+      "colisionable": false,
+      "imagen": "assets/sprites/elevator.gif",
+      "descripcion": "Ascensor",
+      "redimensionar": false
+    },
+    "Elevator Inside": {
+      "letra": "EI",
+      "color": [
+        150,
+        150,
+        150
+      ],
+      "tipo": "Decorative",
+      "colisionable": false,
+      "imagen": "assets/sprites/elevator_inside.gif",
       "descripcion": "",
       "redimensionar": false
     }
@@ -802,9 +854,9 @@
             0,
             0,
             -1,
+            23,
             -1,
             -1,
-            17,
             0,
             0,
             0,
@@ -825,7 +877,7 @@
             -1,
             -1,
             -1,
-            17,
+            -1,
             -1,
             -1,
             -1,
@@ -846,7 +898,7 @@
             -1,
             20,
             -1,
-            17,
+            -1,
             -1,
             -1,
             -1,
@@ -4451,7 +4503,7 @@
             -1,
             -1,
             -1,
-            -1,
+            26,
             -1,
             -1,
             -1,
@@ -4783,7 +4835,7 @@
             0,
             0,
             0,
-            0,
+            25,
             0,
             0,
             0,
@@ -7817,7 +7869,7 @@
             0,
             0,
             0,
-            18,
+            24,
             -1,
             -1,
             -1,
@@ -7840,7 +7892,7 @@
             -1,
             -1,
             -1,
-            18,
+            -1,
             -1,
             -1,
             -1,
@@ -7863,7 +7915,7 @@
             -1,
             -1,
             -1,
-            18,
+            -1,
             -1,
             20,
             -1,
@@ -7949,7 +8001,7 @@
             0,
             0,
             0,
-            18,
+            24,
             -1,
             -1,
             -1,
@@ -7972,7 +8024,7 @@
             -1,
             -1,
             -1,
-            18,
+            -1,
             -1,
             -1,
             -1,
@@ -7995,7 +8047,7 @@
             -1,
             -1,
             -1,
-            18,
+            -1,
             -1,
             -1,
             -1,
