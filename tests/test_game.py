@@ -58,10 +58,10 @@ def _crear_gif(ruta, tamano=(32, 64), frames=2):
 def _crear_gif_ascensor_transparente(ruta):
     imagenes = []
     for indice in range(25):
-        imagen = Image.new("RGBA", (juego.TAM_BLOQUE, 288), (0, 0, 0, 0))
+        imagen = Image.new("RGBA", (juego.TAM_BLOQUE * 2, 288), (0, 0, 0, 0))
         dibujo = ImageDraw.Draw(imagen)
-        dibujo.rectangle((0, 240, 7, 287), fill=(0, 255, 0, 255))
-        dibujo.point((20, indice), fill=(0, 255, 0, 255))
+        dibujo.rectangle((16, 240, 23, 287), fill=(0, 255, 0, 255))
+        dibujo.point((32, indice), fill=(0, 255, 0, 255))
         imagenes.append(imagen)
     imagenes[0].save(
         ruta,
@@ -512,6 +512,7 @@ def test_ascensor_pausa_tres_segundos_en_frames_de_parada(pygame_display, monkey
     partida = juego.Juego("test")
     frames, duraciones, _offset = partida.animaciones_bloques["EL"]
     assert len(frames) == 25
+    assert frames[0].get_size() == (64, 288)
     for indice, duracion in enumerate(duraciones):
         esperada = 3.0 if indice + 1 in juego.FRAMES_PARADA_ASCENSOR else 0.1
         assert duracion == esperada
@@ -527,7 +528,7 @@ def test_k_toma_ascensor_con_arriba_en_paradas_inferiores(
     _pulsar_tecla(partida, pygame.K_UP)
 
     assert partida.ascensor_pasajero is ascensor
-    assert partida.x == ascensor.x
+    assert partida.x == ascensor.x + 16
     assert partida.y == partida._altura_parada_ascensor(ascensor, parada)
 
 
@@ -542,7 +543,7 @@ def test_ascensor_sube_con_k_y_k_baja_con_abajo(pygame_display, monkeypatch, tmp
     partida.indices_animacion[ascensor.clave] = 12
     partida._actualizar(0.0)
     assert partida.ascensor_pasajero is ascensor
-    assert partida.x == ascensor.x
+    assert partida.x == ascensor.x + 16
     assert partida.y == partida._altura_parada_ascensor(ascensor, 1)
     assert partida.y == 256
 
@@ -599,6 +600,8 @@ def test_ascensor_requiere_cabina_abierta_y_respeta_penalizacion(
     assert partida._tomar_ascensor() is False
 
     _colocar_k_en_parada_ascensor(partida, ascensor, 0, 4)
+    partida.x = ascensor.x + 32
+    assert partida._jugador_en_ascensor(ascensor, 0) is True
     partida.x = ascensor.x + 64
     assert partida._tomar_ascensor() is False
 
@@ -644,9 +647,9 @@ def test_ascensor_pasajero_se_dibuja_delante_de_k(pygame_display, monkeypatch, t
         pygame_display, monkeypatch, tmp_path, ascensor_gif
     )
     _colocar_k_en_parada_ascensor(partida, ascensor, 0, 4)
-    x = ascensor.x + 4
+    x = ascensor.x + 20
     y = ascensor.y + 260
-    x_k = ascensor.x + 20
+    x_k = ascensor.x + 32
     y_borde = ascensor.y + 220
     y_encima = ascensor.y + 219
 

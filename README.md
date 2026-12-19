@@ -149,11 +149,12 @@ La ventana se titula **Keystone Kapers Tribute - <proyecto sin extensión>**.
 - Los bloques con GIF multi-frame reproducen sus frames en el juego, tanto si son
   entidades dinámicas como si están fijos en una capa. La colisión usa el primer frame;
   la miniatura y la vista previa del editor muestran también el primer frame.
-- El ascensor (`elevator.gif`) pausa 3 segundos en los frames 1, 5, 9, 13, 17 y 21.
-  K lo toma con `↑` si está de pie, dentro de la cabina, en una parada inferior o
-  intermedia, con la cabina abierta y sin penalización. Con `↓` se baja en la parada
-  actual, consume la tecla y no se agacha. Durante el trayecto K queda fijado a la
-  cabina y solo se transporta hacia arriba entre paradas; en la parada superior no se
+- El ascensor (`elevator.gif`, 64 px de ancho) pausa 3 segundos en los frames 1, 5, 9,
+  13, 17 y 21. K lo toma con `↑` si está de pie, dentro de la cabina, en una parada
+  inferior o intermedia, con la cabina abierta y sin penalización. Al montar y al bajar,
+  K queda centrado horizontalmente en los 64 px del ascensor. Con `↓` se baja en la
+  parada actual, consume la tecla y no se agacha. Durante el trayecto K queda fijado a
+  la cabina y solo se transporta hacia arriba entre paradas; en la parada superior no se
   puede montar, y si la animación vuelve de la superior a la inferior K se libera sin
   bajar. La penalización impide entrar o salir, pero no impide el transporte. Mientras
   K es pasajero, el frame actual del ascensor se dibuja por delante de K respetando la

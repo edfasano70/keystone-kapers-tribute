@@ -1776,9 +1776,26 @@ class Juego:
     def _altura_parada_ascensor(self, ascensor: Ascensor, parada: int) -> int:
         return ascensor.y + ASCENSOR_ALTURAS_PARADA[parada]
 
+    def _rect_ascensor(self, ascensor: Ascensor) -> pygame.Rect:
+        preparada = self._superficie_bloque(ascensor.clave)
+        if preparada is None:
+            return pygame.Rect(ascensor.x, ascensor.y, TAM_BLOQUE, TAM_BLOQUE)
+        imagen, offset = preparada
+        return pygame.Rect(
+            ascensor.x + offset[0],
+            ascensor.y + offset[1],
+            imagen.get_width(),
+            imagen.get_height(),
+        )
+
+    def _x_en_ascensor(self, ascensor: Ascensor) -> int:
+        rect = self._rect_ascensor(ascensor)
+        return rect.x + (rect.width - self.ancho_jugador) // 2
+
     def _jugador_en_ascensor(self, ascensor: Ascensor, parada: int) -> bool:
+        rect = self._rect_ascensor(ascensor)
         centro_x = self.x + self.ancho_jugador / 2
-        dentro_x = ascensor.x <= centro_x <= ascensor.x + TAM_BLOQUE
+        dentro_x = rect.left <= centro_x <= rect.right
         return dentro_x and abs(self.y - self._altura_parada_ascensor(ascensor, parada)) <= 1
 
     def _tomar_ascensor(self) -> bool:
@@ -1799,7 +1816,7 @@ class Juego:
             if not self._jugador_en_ascensor(ascensor, parada):
                 continue
             self.ascensor_pasajero = ascensor
-            self.x = ascensor.x
+            self.x = self._x_en_ascensor(ascensor)
             self.y = self._altura_parada_ascensor(ascensor, parada)
             self.velocidad_y = 0.0
             self.acumulado_x = 0.0
@@ -1819,7 +1836,7 @@ class Juego:
             return False
         ascensor = self.ascensor_pasajero
         parada = self._parada_ascensor(ascensor.clave)
-        self.x = ascensor.x
+        self.x = self._x_en_ascensor(ascensor)
         self.y = self._altura_parada_ascensor(ascensor, parada)
         self.ascensor_pasajero = None
         self.velocidad_y = 0.0
