@@ -2,12 +2,13 @@
 
 Editor de niveles en PyQt6 y juego en pygame para Keystone Kapers Tribute.
 
-Versión actual: **1.1.0**.
+Versión actual: **1.2.0**.
 
 ## Novedades recientes
 
-- Ascensor animado `elevator.gif`: paradas con pausa, transporte de K entre paradas y
-  dibujo del pasajero delante de K respetando la transparencia del sprite.
+- Ascensor animado `elevator.gif` de 64 px de ancho: paradas con pausa, transporte de K
+  entre paradas, centrado de K en la cabina y dibujo del pasajero delante de K respetando
+  la transparencia del sprite.
 - Escalones transportadores `Steps Left` y `Steps Right`, que mueven a K mientras está
   apoyado en ellos.
 - Ayuda `F1` / `H` en inglés, dibujada con `alphabet.gif`, `numbers.gif` y `symbols.gif`;
