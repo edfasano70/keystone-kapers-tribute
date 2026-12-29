@@ -223,6 +223,35 @@ def _pulsar_tecla(partida, tecla):
     partida._manejar_eventos()
 
 
+def _crear_partida_simple(pygame_display, monkeypatch, tmp_path):
+    k_gif = _crear_gif(tmp_path / "k.gif", tamano=(32, 64))
+    bloques = {
+        "1": {
+            "letra": "K",
+            "tipo": "Player One",
+            "color": [255, 0, 0],
+            "imagen": str(k_gif),
+            "redimensionar": False,
+            "colisionable": True,
+        }
+    }
+    _escribir_proyecto(bloques)
+
+    matriz = [[VACIO for _ in range(COLS)] for _ in range(FILAS)]
+    matriz[0][0] = 1
+    niveles = tmp_path / "niveles"
+    niveles.mkdir(exist_ok=True)
+    _escribir_nivel(niveles / "test.json", matriz)
+
+    monkeypatch.setattr(juego, "NIVELES_DIR", niveles)
+    monkeypatch.setattr(juego, "SPRITE_REPOSO", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_CARRERA", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_SALTO", k_gif)
+    monkeypatch.setattr(juego, "SPRITE_AGACHADO", k_gif)
+    monkeypatch.setattr(juego, "SONIDOS_DIR", tmp_path / "sounds")
+    return juego.Juego("test")
+
+
 def test_ruta_imagen_absoluta_rebasa_assets_a_base_dir(monkeypatch, tmp_path):
     base = tmp_path / "instalado"
     sprite = base / "assets" / "sprites" / "city.gif"
@@ -1701,6 +1730,145 @@ def test_cronometro_regresivo_detiene_juego(pygame_display, monkeypatch, tmp_pat
     x, y = partida.x, partida.y
     partida._actualizar(1.0)
     assert (partida.x, partida.y) == (x, y)
+
+
+def test_f3_alterna_scanlines_y_persiste_en_reinicios(pygame_display, monkeypatch, tmp_path):
+    partida = _crear_partida_simple(pygame_display, monkeypatch, tmp_path)
+    assert partida.scanlines_activas is False
+
+    _pulsar_tecla(partida, pygame.K_F3)
+    assert partida.scanlines_activas is True
+    _pulsar_tecla(partida, pygame.K_F3)
+    assert partida.scanlines_activas is False
+    _pulsar_tecla(partida, pygame.K_F3)
+    assert partida.scanlines_activas is True
+
+    partida._reiniciar_juego()
+    assert partida.scanlines_activas is True
+    assert partida.menu_visible is False
+
+    partida._reiniciar_nivel_automatico(aumentar_velocidad=False)
+    assert partida.scanlines_activas is True
+
+
+def test_f4_alterna_crt_y_persiste_en_reinicios(pygame_display, monkeypatch, tmp_path):
+    partida = _crear_partida_simple(pygame_display, monkeypatch, tmp_path)
+    assert partida.crt_activo is False
+
+    _pulsar_tecla(partida, pygame.K_F4)
+    assert partida.crt_activo is True
+    _pulsar_tecla(partida, pygame.K_F4)
+    assert partida.crt_activo is False
+    _pulsar_tecla(partida, pygame.K_F4)
+    assert partida.crt_activo is True
+
+    partida._reiniciar_juego()
+    assert partida.crt_activo is True
+    assert partida.menu_visible is False
+
+    partida._reiniciar_nivel_automatico(aumentar_velocidad=False)
+    assert partida.crt_activo is True
+
+
+def test_menu_m_pausa_navega_y_alterna_efectos(pygame_display, monkeypatch, tmp_path):
+    partida = _crear_partida_simple(pygame_display, monkeypatch, tmp_path)
+    partida.tiempo_restante = 80.0
+
+    _pulsar_tecla(partida, pygame.K_m)
+    assert partida.menu_visible is True
+    assert partida.menu_opcion == juego.MENU_SCANLINES
+    partida._actualizar(1.0)
+    assert partida.tiempo_restante == 80.0
+
+    _pulsar_tecla(partida, pygame.K_F3)
+    assert partida.scanlines_activas is True
+    assert partida.menu_visible is True
+    _pulsar_tecla(partida, pygame.K_RETURN)
+    assert partida.scanlines_activas is False
+    assert partida.menu_visible is True
+    _pulsar_tecla(partida, pygame.K_RIGHT)
+    assert partida.scanlines_activas is True
+
+    _pulsar_tecla(partida, pygame.K_DOWN)
+    assert partida.menu_opcion == juego.MENU_CRT
+    _pulsar_tecla(partida, pygame.K_RETURN)
+    assert partida.crt_activo is True
+    assert partida.menu_visible is True
+    _pulsar_tecla(partida, pygame.K_LEFT)
+    assert partida.crt_activo is False
+    _pulsar_tecla(partida, pygame.K_RIGHT)
+    assert partida.crt_activo is True
+
+    _pulsar_tecla(partida, pygame.K_DOWN)
+    assert partida.menu_opcion == juego.MENU_RESUME
+    _pulsar_tecla(partida, pygame.K_RETURN)
+    assert partida.menu_visible is False
+
+    _pulsar_tecla(partida, pygame.K_m)
+    assert partida.menu_visible is True
+    assert partida.menu_opcion == juego.MENU_SCANLINES
+    _pulsar_tecla(partida, pygame.K_ESCAPE)
+    assert partida.menu_visible is False
+
+    _pulsar_tecla(partida, pygame.K_m)
+    _pulsar_tecla(partida, pygame.K_m)
+    assert partida.menu_visible is False
+
+
+def test_scanlines_cachea_franjas_y_dibuja_menu(pygame_display, monkeypatch, tmp_path):
+    partida = _crear_partida_simple(pygame_display, monkeypatch, tmp_path)
+    partida.scanlines_activas = False
+    sin_scanlines = pygame.Surface((8, 6))
+    sin_scanlines.fill((200, 200, 200))
+    partida._dibujar_scanlines(sin_scanlines, 0, 0, 8, 6)
+    assert sin_scanlines.get_at((0, 0))[:3] == (200, 200, 200)
+    assert partida.superficie_scanlines is None
+
+    partida.scanlines_activas = True
+    pantalla = pygame.Surface((8, 6))
+    pantalla.fill((200, 200, 200))
+    partida._dibujar_scanlines(pantalla, 0, 0, 8, 6)
+    assert pantalla.get_at((0, 0)).r < pantalla.get_at((0, 1)).r
+    cache = partida.superficie_scanlines
+    assert cache is not None
+    assert partida.tamano_scanlines == (8, 6)
+
+    partida._dibujar_scanlines(pantalla, 0, 0, 8, 6)
+    assert partida.superficie_scanlines is cache
+    partida._dibujar_scanlines(pantalla, 0, 0, 10, 6)
+    assert partida.tamano_scanlines == (10, 6)
+    assert partida.superficie_scanlines is not cache
+
+    menu = pygame.Surface((640, 480))
+    partida.menu_visible = True
+    partida._dibujar_menu(menu)
+    assert menu.get_bounding_rect().width > 0
+
+
+def test_crt_dibuja_esquinas_redondeadas_y_cachea(pygame_display, monkeypatch, tmp_path):
+    partida = _crear_partida_simple(pygame_display, monkeypatch, tmp_path)
+    partida.crt_activo = False
+    sin_crt = pygame.Surface((120, 80))
+    sin_crt.fill((220, 220, 220))
+    partida._dibujar_crt(sin_crt, 0, 0, 120, 80)
+    assert sin_crt.get_at((0, 0))[:3] == (220, 220, 220)
+    assert partida.superficie_crt is None
+
+    partida.crt_activo = True
+    pantalla = pygame.Surface((120, 80))
+    pantalla.fill((220, 220, 220))
+    partida._dibujar_crt(pantalla, 0, 0, 120, 80)
+    assert pantalla.get_at((0, 0))[:3] == (0, 0, 0)
+    assert pantalla.get_at((60, 40))[:3] == (220, 220, 220)
+    cache = partida.superficie_crt
+    assert cache is not None
+    assert partida.tamano_crt == (120, 80)
+
+    partida._dibujar_crt(pantalla, 0, 0, 120, 80)
+    assert partida.superficie_crt is cache
+    partida._dibujar_crt(pantalla, 0, 0, 140, 80)
+    assert partida.tamano_crt == (140, 80)
+    assert partida.superficie_crt is not cache
 
 
 def test_record_persistente_y_hud_top(pygame_display, monkeypatch, tmp_path):

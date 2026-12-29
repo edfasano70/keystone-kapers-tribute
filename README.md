@@ -13,6 +13,8 @@ Versión actual: **1.2.0**.
   apoyado en ellos.
 - Ayuda `F1` / `H` en inglés, dibujada con `alphabet.gif`, `numbers.gif` y `symbols.gif`;
   ya no requiere fuentes TTF.
+- Efecto CRT opcional: scanlines con `F3`, bordes redondeados de televisor de tubos con
+  `F4` y menú de opciones con `M`, que pausa la partida mientras está abierto.
 - Confirmación de salida `ARE YOU SURE? (Y/N)` y textos de `GAME OVER` y
   `LEVEL XX COMPLETE!` con sprites.
 - Contador de nivel de dos dígitos y nuevo icono de la aplicación.
@@ -91,10 +93,18 @@ La pantalla inicial de este proyecto es `screen00`.
 - `Espacio`: saltar.
 - `↓`: en el suelo, agacharse; en el aire, caída rápida.
 - `F1` / `H`: mostrar u ocultar la ayuda (pausa el juego).
+- `F3`: activar o desactivar las scanlines CRT.
+- `F4`: activar o desactivar los bordes redondeados CRT que simulan un televisor de tubos.
+- `M`: abrir o cerrar el menú de opciones (pausa el juego). En el menú, `↑` / `↓`
+  seleccionan `SCANLINES ON/OFF`, `CRT TV ON/OFF` o `RESUME`, y `Enter`, `Espacio`,
+  `←` / `→` actúan sobre la opción seleccionada; `Esc` o `M` cierran el menú.
 - `F11`: alternar pantalla completa.
 - `F2`: reiniciar la partida desde la pantalla inicial.
 - `Esc`: cerrar la ayuda o pedir confirmación para salir; en el diálogo, `Y` sale y
   `N` (o `Esc`) cancela.
+
+Las scanlines y los bordes CRT comienzan desactivados y su estado se conserva al reiniciar
+con `F2` y en los reinicios automáticos de nivel.
 
 La ayuda de `F1` / `H` se muestra en inglés: el título `CONTROLS` y el pie `ESC TO CLOSE`
 usan tamaño completo; el resto usa las letras de `alphabet.gif` y los dígitos de

@@ -122,6 +122,11 @@ PUNTOS_RECOGIBLE = 50
 PUNTOS_POR_SEGUNDO = 100
 ALTO_FRANJA_HUD = TAM_BLOQUE
 TAMANO_INICIAL = (960, 720)
+SCANLINE_ALFA = 70
+MENU_SCANLINES = 0
+MENU_CRT = 1
+MENU_RESUME = 2
+MENU_OPCIONES = 3
 
 
 def _a_bool(valor) -> bool:
@@ -739,6 +744,14 @@ class Juego:
         self.tamano_ventana = TAMANO_INICIAL
         self.ayuda_visible = False
         self.confirmando_salida = False
+        self.menu_visible = False
+        self.menu_opcion = 0
+        self.scanlines_activas = False
+        self.superficie_scanlines: pygame.Surface | None = None
+        self.tamano_scanlines: tuple[int, int] | None = None
+        self.crt_activo = False
+        self.superficie_crt: pygame.Surface | None = None
+        self.tamano_crt: tuple[int, int] | None = None
         self.cache_digitos: dict[tuple[int, tuple[int, int, int], float], pygame.Surface] = {}
         self.cache_letras: dict[tuple[int, tuple[int, int, int], float], pygame.Surface] = {}
         self.cache_simbolos: dict[tuple[int, tuple[int, int, int], float], pygame.Surface] = {}
@@ -2171,7 +2184,7 @@ class Juego:
         self.penalizacion_restante -= descuento
 
     def _actualizar(self, dt: float) -> None:
-        if self.confirmando_salida:
+        if self.confirmando_salida or self.menu_visible:
             return
         if self.bonus_hh_restante > 0:
             self._actualizar_bonus_hh(dt)
@@ -2331,6 +2344,25 @@ class Juego:
         else:
             self.tiempo_paso = self.intervalo_paso
 
+    def _alternar_scanlines(self) -> None:
+        self.scanlines_activas = not self.scanlines_activas
+
+    def _alternar_crt(self) -> None:
+        self.crt_activo = not self.crt_activo
+
+    def _alternar_opcion_menu(self) -> None:
+        if self.menu_opcion == MENU_SCANLINES:
+            self._alternar_scanlines()
+        elif self.menu_opcion == MENU_CRT:
+            self._alternar_crt()
+
+    def _activar_opcion_menu(self) -> None:
+        if self.menu_opcion == MENU_RESUME:
+            self.menu_visible = False
+            self.teclas.clear()
+        else:
+            self._alternar_opcion_menu()
+
     def _manejar_eventos(self) -> None:
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
@@ -2338,6 +2370,12 @@ class Juego:
             elif evento.type == pygame.KEYDOWN:
                 if evento.key == pygame.K_F11:
                     self._alternar_pantalla_completa()
+                    continue
+                if evento.key == pygame.K_F3:
+                    self._alternar_scanlines()
+                    continue
+                if evento.key == pygame.K_F4:
+                    self._alternar_crt()
                     continue
                 if self.ayuda_visible:
                     if evento.key in (pygame.K_F1, pygame.K_h, pygame.K_ESCAPE):
@@ -2351,11 +2389,27 @@ class Juego:
                         self.confirmando_salida = False
                         self.teclas.clear()
                     continue
+                if self.menu_visible:
+                    if evento.key in (pygame.K_m, pygame.K_ESCAPE):
+                        self.menu_visible = False
+                        self.teclas.clear()
+                    elif evento.key in (pygame.K_UP, pygame.K_DOWN):
+                        direccion = 1 if evento.key == pygame.K_DOWN else -1
+                        self.menu_opcion = (self.menu_opcion + direccion) % MENU_OPCIONES
+                    elif evento.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                        self._alternar_opcion_menu()
+                    elif evento.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                        self._activar_opcion_menu()
+                    continue
                 if evento.key == pygame.K_ESCAPE:
                     self.confirmando_salida = True
                     self.teclas.clear()
                 elif evento.key in (pygame.K_F1, pygame.K_h):
                     self.ayuda_visible = True
+                    self.teclas.clear()
+                elif evento.key == pygame.K_m:
+                    self.menu_visible = True
+                    self.menu_opcion = 0
                     self.teclas.clear()
                 elif evento.key == pygame.K_LEFT:
                     self.teclas.add(pygame.K_LEFT)
@@ -2391,12 +2445,16 @@ class Juego:
     def _reiniciar_juego(self) -> None:
         pantalla_completa = self.pantalla_completa
         tamano_ventana = self.tamano_ventana
+        scanlines_activas = self.scanlines_activas
+        crt_activo = self.crt_activo
         self._detener_sonido_crono()
         if pygame.mixer.get_init():
             pygame.mixer.stop()
         self.__init__(self.nombre_inicial)
         self.pantalla_completa = pantalla_completa
         self.tamano_ventana = tamano_ventana
+        self.scanlines_activas = scanlines_activas
+        self.crt_activo = crt_activo
 
     def _reiniciar_nivel_automatico(self, aumentar_velocidad: bool = True) -> None:
         puntuacion = self.puntuacion
@@ -2409,6 +2467,8 @@ class Juego:
             multiplicador *= FACTOR_VELOCIDAD_MOVILES
         pantalla_completa = self.pantalla_completa
         tamano_ventana = self.tamano_ventana
+        scanlines_activas = self.scanlines_activas
+        crt_activo = self.crt_activo
         self._detener_sonido_crono()
         if pygame.mixer.get_init():
             pygame.mixer.stop()
@@ -2421,6 +2481,8 @@ class Juego:
         self.multiplicador_velocidad_moviles = multiplicador
         self.pantalla_completa = pantalla_completa
         self.tamano_ventana = tamano_ventana
+        self.scanlines_activas = scanlines_activas
+        self.crt_activo = crt_activo
         self._reiniciar_dinamicos()
 
     def _dibujar_pelotas(self, superficie: pygame.Surface) -> None:
@@ -2531,6 +2593,9 @@ class Juego:
             ("SPACE", "JUMP"),
             ("DOWN", "CROUCH OR FALL"),
             ("F1 OR H", "TOGGLE HELP"),
+            ("F3", "SCANLINES"),
+            ("F4", "CRT TV"),
+            ("M", "OPTIONS MENU"),
             ("F11", "FULLSCREEN"),
             ("F2", "RESTART GAME"),
             ("ESC", "CLOSE OR EXIT"),
@@ -2538,6 +2603,11 @@ class Juego:
         x_etiqueta = panel.x + int(ancho_panel * 0.08)
         x_accion = panel.x + int(ancho_panel * 0.44)
         y = panel.y + int(alto_panel * 0.22)
+        y_pie = panel.bottom - int(alto_panel * 0.07)
+        paso = min(
+            int(tamano_linea * 1.65),
+            max(8, (y_pie - 12 - y) // max(1, len(filas) - 1)),
+        )
         for etiqueta, accion in filas:
             self._dibujar_texto_alfabeto(
                 pantalla,
@@ -2555,8 +2625,85 @@ class Juego:
                 x=x_accion,
                 escala=0.5,
             )
-            y += int(tamano_linea * 1.65)
+            y += paso
 
+        self._dibujar_texto_alfabeto(
+            pantalla,
+            "ESC TO CLOSE",
+            (180, 180, 190),
+            y=y_pie,
+            centro_x=panel.centerx,
+            escala=1.0,
+        )
+
+    def _dibujar_menu(self, pantalla: pygame.Surface) -> None:
+        ancho, alto = pantalla.get_size()
+        velo = pygame.Surface((ancho, alto), pygame.SRCALPHA)
+        velo.fill((0, 0, 0, 185))
+        pantalla.blit(velo, (0, 0))
+
+        ancho_panel = min(ancho - 40, max(420, int(ancho * 0.52)))
+        alto_panel = min(alto - 40, max(280, int(alto * 0.55)))
+        panel = pygame.Rect(
+            (ancho - ancho_panel) // 2,
+            (alto - alto_panel) // 2,
+            ancho_panel,
+            alto_panel,
+        )
+        pygame.draw.rect(pantalla, (28, 28, 36), panel)
+        pygame.draw.rect(pantalla, (255, 152, 0), panel, 4)
+
+        self._dibujar_texto_alfabeto(
+            pantalla,
+            "OPTIONS",
+            (255, 184, 77),
+            y=panel.y + int(alto_panel * 0.11),
+            centro_x=panel.centerx,
+            escala=1.0,
+        )
+
+        opciones = [
+            "SCANLINES ON" if self.scanlines_activas else "SCANLINES OFF",
+            "CRT TV ON" if self.crt_activo else "CRT TV OFF",
+            "RESUME",
+        ]
+        alto_fila = max(24, min(40, int(alto_panel * 0.08)))
+        separacion = max(36, int(alto_panel * 0.14))
+        y_fila = panel.y + int(alto_panel * 0.30)
+        ancho_barra = min(ancho_panel - 60, 300)
+        for indice, texto in enumerate(opciones):
+            seleccionada = indice == self.menu_opcion
+            fila = pygame.Rect(0, 0, ancho_barra, alto_fila)
+            fila.center = (panel.centerx, y_fila + alto_fila // 2)
+            if seleccionada:
+                pygame.draw.rect(pantalla, (46, 46, 62), fila)
+                pygame.draw.rect(pantalla, (255, 152, 0), fila, 2)
+            self._dibujar_texto_alfabeto(
+                pantalla,
+                texto,
+                (255, 184, 77) if seleccionada else (235, 235, 245),
+                y=y_fila + (alto_fila - 8) // 2,
+                centro_x=panel.centerx,
+                escala=0.5,
+            )
+            y_fila += separacion
+
+        self._dibujar_texto_alfabeto(
+            pantalla,
+            "UP DOWN SELECT",
+            (180, 180, 190),
+            y=panel.y + int(alto_panel * 0.70),
+            centro_x=panel.centerx,
+            escala=0.5,
+        )
+        self._dibujar_texto_alfabeto(
+            pantalla,
+            "ENTER ACTIVATE",
+            (180, 180, 190),
+            y=panel.y + int(alto_panel * 0.79),
+            centro_x=panel.centerx,
+            escala=0.5,
+        )
         self._dibujar_texto_alfabeto(
             pantalla,
             "ESC TO CLOSE",
@@ -2869,6 +3016,57 @@ class Juego:
             sombra=True,
         )
 
+    def _crear_superficie_scanlines(self, ancho: int, alto: int) -> pygame.Surface:
+        superficie = pygame.Surface((ancho, alto), pygame.SRCALPHA)
+        for fila in range(0, alto, 2):
+            superficie.fill((0, 0, 0, SCANLINE_ALFA), pygame.Rect(0, fila, ancho, 1))
+        return superficie
+
+    def _dibujar_scanlines(
+        self, pantalla: pygame.Surface, x: int, y: int, ancho: int, alto: int
+    ) -> None:
+        if not self.scanlines_activas or ancho <= 0 or alto <= 0:
+            return
+        if self.superficie_scanlines is None or self.tamano_scanlines != (ancho, alto):
+            self.superficie_scanlines = self._crear_superficie_scanlines(ancho, alto)
+            self.tamano_scanlines = (ancho, alto)
+        pantalla.blit(self.superficie_scanlines, (x, y))
+
+    def _crear_superficie_crt(self, ancho: int, alto: int) -> pygame.Surface:
+        superficie = pygame.Surface((ancho, alto), pygame.SRCALPHA)
+        superficie.fill((0, 0, 0, 255))
+        minimo = min(ancho, alto)
+        margen = max(2, int(minimo * 0.006))
+        radio = max(18, int(minimo * 0.055))
+        interior = pygame.Rect(
+            margen,
+            margen,
+            max(1, ancho - margen * 2),
+            max(1, alto - margen * 2),
+        )
+        radio = min(radio, interior.width // 2, interior.height // 2)
+        pygame.draw.rect(superficie, (0, 0, 0, 0), interior, border_radius=radio)
+        for indice, alfa in enumerate((110, 75, 45, 20)):
+            sombra = interior.inflate(-indice * 4, -indice * 4)
+            if sombra.width <= 4 or sombra.height <= 4:
+                break
+            pygame.draw.rect(
+                superficie,
+                (0, 0, 0, alfa),
+                sombra,
+                width=2,
+                border_radius=max(1, radio - indice * 2),
+            )
+        return superficie
+
+    def _dibujar_crt(self, pantalla: pygame.Surface, x: int, y: int, ancho: int, alto: int) -> None:
+        if not self.crt_activo or ancho <= 0 or alto <= 0:
+            return
+        if self.superficie_crt is None or self.tamano_crt != (ancho, alto):
+            self.superficie_crt = self._crear_superficie_crt(ancho, alto)
+            self.tamano_crt = (ancho, alto)
+        pantalla.blit(self.superficie_crt, (x, y))
+
     def _dibujar(self) -> None:
         self.superficie_juego.blit(self.fondo, (0, 0))
         self._dibujar_tiles_animados(self.superficie_juego, "background")
@@ -2913,8 +3111,12 @@ class Juego:
             )
             imagen = self.superficie_escalada
         pantalla.blit(imagen, (x, y))
+        self._dibujar_scanlines(pantalla, x, y, ancho_destino, alto_destino)
+        self._dibujar_crt(pantalla, x, y, ancho_destino, alto_destino)
         if self.ayuda_visible:
             self._dibujar_ayuda(pantalla)
+        elif self.menu_visible:
+            self._dibujar_menu(pantalla)
         pygame.display.flip()
 
     def ejecutar(self) -> None:
@@ -2926,7 +3128,7 @@ class Juego:
                 continue
             if not self.corriendo:
                 break
-            if not self.ayuda_visible and not self.confirmando_salida:
+            if not self.ayuda_visible and not self.confirmando_salida and not self.menu_visible:
                 self._actualizar(dt)
             self._dibujar()
 
